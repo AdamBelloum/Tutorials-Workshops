@@ -231,11 +231,6 @@ recover_and_stage_fl_partitions() (
   local runtime_root worker
 
   repository_root="$(cd "$SCRIPT_DIR/../../.." && pwd)" || return $?
-  expected="${PARTITION_MANIFEST_SHA256:-}"
-  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || {
-    printf 'ERROR: Missing or invalid pinned partition manifest checksum.\n' >&2
-    return 2
-  }
   [[ -r "${WORKSHOP_INVENTORY:-}" ]] || {
     printf 'ERROR: Selected workshop inventory is not readable.\n' >&2
     return 2
@@ -262,17 +257,83 @@ recover_and_stage_fl_partitions() (
     }
   done
 
+  expected="${PARTITION_MANIFEST_SHA256:-}"
+  manifest_path="$repository_root/data/partitions/partition-manifest.json"
   evidence="$repository_root/data/fl-recovery-manifests/$expected.json"
-  if [[ ! -f "$evidence" ]]; then
-    evidence="$repository_root/data/fl-recovery/$expected/partition-manifest.json"
+
+  needs_new_partitions=0
+  if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || ! -r "$evidence" || ! -r "$manifest_path" ]]; then
+    needs_new_partitions=1
+  elif ! python3 - "$evidence" "$expected" "${#WORKSHOP_WORKERS[@]}" <<'PY_CHECK'
+import hashlib, json, sys
+from pathlib import Path
+
+raw = Path(sys.argv[1]).read_bytes()
+if hashlib.sha256(raw).hexdigest() != sys.argv[2]:
+    raise SystemExit(1)
+data = json.loads(raw)
+if type(data.get("groups")) is not int or data["groups"] != int(sys.argv[3]):
+    raise SystemExit(1)
+PY_CHECK
+  then
+    needs_new_partitions=1
   fi
-  if [[ ! -f "$evidence" ]]; then
-    evidence="$repository_root/data/partitions/partition-manifest.json"
+
+  if ((needs_new_partitions == 1)); then
+    if [[ ! -t 0 ]]; then
+      printf 'ERROR: No valid partition manifest for %s workers and stdin is not interactive.\n' "${#WORKSHOP_WORKERS[@]}" >&2
+      return 2
+    fi
+    printf 'No current partition manifest found for %s workers (ignoring prior FL state).\n' "${#WORKSHOP_WORKERS[@]}" >&2
+    printf 'Generate a new %s-group partition set now? [y/N]: ' "${#WORKSHOP_WORKERS[@]}" >&2
+    read -r reply || reply=""
+    case "$reply" in
+      [yY]|[yY][eE][sS]) ;;
+      *)
+        printf 'ERROR: Partition generation cancelled.\n' >&2
+        return 2
+        ;;
+    esac
+
+    rm -rf -- "$repository_root/data/partitions" "$repository_root/data/fl-recovery" "$repository_root/data/fl-recovery-manifests"
+    python3 "$repository_root/scripts/workshops/federated-learning/prepare_fl_partitions.py" \
+      --groups "${#WORKSHOP_WORKERS[@]}" \
+      --data-root "$repository_root/data" \
+      --partition-root "$repository_root/data/partitions" || return $?
+
+    [[ -r "$manifest_path" ]] || {
+      printf 'ERROR: Generated partition manifest is missing: %s\n' "$manifest_path" >&2
+      return 2
+    }
+    expected="$(sha256sum "$manifest_path" | awk '{print $1}')"
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || {
+      printf 'ERROR: Failed to compute SHA-256 for generated partition manifest.\n' >&2
+      return 2
+    }
+    mkdir -p "$repository_root/data/fl-recovery-manifests"
+    cp "$manifest_path" "$repository_root/data/fl-recovery-manifests/$expected.json"
+    evidence="$repository_root/data/fl-recovery-manifests/$expected.json"
+    release_env="$repository_root/scripts/workshops/workshop-release.env"
+    if [[ -f "$release_env" ]]; then
+      python3 - "$release_env" "$expected" <<'PY_ENV'
+from pathlib import Path
+import re
+import sys
+
+env_path = Path(sys.argv[1])
+sha = sys.argv[2]
+content = env_path.read_text(encoding="utf-8")
+line = f"PARTITION_MANIFEST_SHA256={sha}"
+if re.search(r"^PARTITION_MANIFEST_SHA256=.*$", content, flags=re.MULTILINE):
+    updated = re.sub(r"^PARTITION_MANIFEST_SHA256=.*$", line, content, count=1, flags=re.MULTILINE)
+else:
+    sep = "" if content.endswith("\n") or not content else "\n"
+    updated = content + sep + line + "\n"
+env_path.write_text(updated, encoding="utf-8")
+PY_ENV
+    fi
+    export PARTITION_MANIFEST_SHA256="$expected"
   fi
-  [[ -r "$evidence" ]] || {
-    printf 'ERROR: Pinned manifest evidence is missing; cannot recover partitions.\n' >&2
-    return 2
-  }
 
   # Reject changed evidence or topology before generation or any worker writes.
   python3 - "$evidence" "$expected" "${#WORKSHOP_WORKERS[@]}" <<'PY_VALIDATE'

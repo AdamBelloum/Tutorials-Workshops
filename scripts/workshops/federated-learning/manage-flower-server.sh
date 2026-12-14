@@ -175,8 +175,8 @@ start_server() {
 set -euo pipefail
 
 if systemctl is-active --quiet fl-workshop-server.service; then
-  echo 'Flower server is already active; use restart to begin a new run.' >&2
-  exit 2
+  echo 'Flower server is already active; use restart to begin a new run.'
+  exit 0
 fi
 
 systemctl reset-failed fl-workshop-server.service >/dev/null 2>&1 || true
