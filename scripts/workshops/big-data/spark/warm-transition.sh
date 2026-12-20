@@ -36,7 +36,7 @@ if [[ "${1:-}" == --all-workers ]]; then
     printf 'ERROR: release context points to a different checkout.\n' >&2
     exit 2
   }
-  for command in python ansible-playbook; do
+  for command in python3 ansible-playbook; do
     command -v "$command" >/dev/null || {
       printf 'ERROR: required command missing: %s\n' "$command" >&2
       exit 2
@@ -45,10 +45,10 @@ if [[ "${1:-}" == --all-workers ]]; then
   umask 077
   cohort_temp="$(mktemp -d)"
   trap 'rm -rf -- "$cohort_temp"' EXIT
-  python "$SCRIPT_DIR/livy_cohort_scope.py" \
+  python3 "$SCRIPT_DIR/livy_cohort_scope.py" \
     "$DIGITAFRICA_INVENTORY" "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" \
     > "$cohort_temp/plan.json"
-  python - "$cohort_temp/plan.json" <<'PLAN'
+  python3 - "$cohort_temp/plan.json" <<'PLAN'
 import json, sys
 plan = json.load(open(sys.argv[1]))
 print('Inventory-derived local Livy targets:')
@@ -78,7 +78,7 @@ PLAN
     cohort_confirmed=true
   fi
   # File transport avoids command-line size limits as the cohort grows.
-  python - "$cohort_temp/plan.json" "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" \
+  python3 - "$cohort_temp/plan.json" "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" \
     "$cohort_confirmed" > "$cohort_temp/vars.json" <<'VARS'
 import json, sys
 workers = [item['worker'] for item in json.load(open(sys.argv[1]))['groups']]
@@ -141,14 +141,14 @@ load_workshop_context
   printf 'ERROR: release context points to a different checkout.\n' >&2
   exit 2
 }
-for command in python ansible-inventory ansible-playbook; do
+for command in python3 ansible-inventory ansible-playbook; do
   command -v "$command" >/dev/null || {
     printf 'ERROR: required command missing: %s\n' "$command" >&2
     exit 2
   }
 done
 
-python "$SCRIPT_DIR/livy_transition_scope.py" \
+python3 "$SCRIPT_DIR/livy_transition_scope.py" \
   "$DIGITAFRICA_INVENTORY" "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" "$pilot"
 
 confirmed=false
@@ -173,7 +173,7 @@ else
   confirmed=true
 fi
 
-extra="$(python - "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" "$pilot" "$confirmed" <<'JSON'
+extra="$(python3 - "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP" "$pilot" "$confirmed" <<'JSON'
 import json
 import sys
 print(json.dumps({
