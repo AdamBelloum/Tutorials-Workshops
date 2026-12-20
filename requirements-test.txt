@@ -1,0 +1,10 @@
+# Python packages for running the repository test suite (tests/).
+# Versions are pinned so local runs and CI give the same results.
+# Install with: python3 -m pip install -r requirements-test.txt
+pytest==9.2.0
+ansible-core==2.22.1
+Jinja2==3.1.6
+PyYAML==6.0.5
+kubernetes==37.0.3
+numpy==2.5.5
+pandas==3.1.2
