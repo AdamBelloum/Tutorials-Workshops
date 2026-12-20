@@ -14,7 +14,16 @@ TASKS = yaml.safe_load(
 GUARD_NAME = "Validate neutral-reset state before application reconciliation"
 GUARD = TASKS[0]
 ENVIRONMENT = Environment(undefined=StrictUndefined)
-ENVIRONMENT.filters.update(FilterModule().filters())
+# Add Ansible's filters, but keep Jinja's own `default`/`d`. Ansible's
+# replacement does not treat StrictUndefined as undefined, so expressions such
+# as `x | default(false)` would fail here although they pass in Ansible.
+ENVIRONMENT.filters.update(
+    {
+        name: function
+        for name, function in FilterModule().filters().items()
+        if name not in ("default", "d")
+    }
+)
 ASSERTIONS = GUARD["block"][1]["ansible.builtin.assert"]["that"]
 
 VALID_STATE = {
