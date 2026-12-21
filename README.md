@@ -93,7 +93,7 @@ Assess GPUs, specialised runtimes, and additional storage in workshop-specific d
 
 ### Control machine and connectivity
 
-The control machine needs Bash, Git, Python 3, Ansible, and the required Ansible collections, plus SSH access and deployment privileges on target nodes.
+The control machine needs Bash, Git, Python 3.11–3.13, ansible-core 2.18 (tested with 2.18.19), and the required Ansible collections, plus SSH access and deployment privileges on target nodes.
 
 Before deployment, confirm:
 
@@ -114,7 +114,7 @@ Run commands from the repository root. Review the linked guides before deploymen
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ansible
+python -m pip install ansible-core==2.18.19
 ansible-galaxy collection install -r requirements.yml
 ```
 

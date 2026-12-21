@@ -24,10 +24,10 @@ The Tier-1 playbook also prepares the federated-learning application environment
 
 ### Control machine
 
-Install Ansible and the required collections:
+Install ansible-core and the required collections (Python 3.11–3.13):
 
 ```bash
-pip install ansible
+pip install ansible-core==2.18.19
 ansible-galaxy collection install -r requirements.yml
 ```
 

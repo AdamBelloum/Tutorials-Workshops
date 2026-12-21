@@ -2,5 +2,5 @@
 # Assessment System — Python dependencies
 # Install with: pip install -r requirements.txt --break-system-packages
 
-nbformat>=5.7.0
-pyyaml>=6.0
+nbformat==5.11.1
+PyYAML==6.0.3
