@@ -121,7 +121,13 @@ fi
 DATASET_CITATION_URL="${DATASET_CITATION_URL:-}"
 EDGE_AI_BLUEPRINT_REF="${EDGE_AI_BLUEPRINT_REF:-}"
 RUNTIME_REQUIREMENTS_SHA256="${RUNTIME_REQUIREMENTS_SHA256:-}"
-PARTITION_MANIFEST_SHA256="${PARTITION_MANIFEST_SHA256:-}"
+# The workers must hold the split that preparation generated locally; the
+# release record no longer carries a partition checksum.
+LOCAL_PARTITION_MANIFEST="$REPOSITORY_ROOT/data/partitions/partition-manifest.json"
+LOCAL_PARTITION_MANIFEST_SHA256=""
+if [[ -r "$LOCAL_PARTITION_MANIFEST" ]]; then
+  LOCAL_PARTITION_MANIFEST_SHA256="$(sha256sum "$LOCAL_PARTITION_MANIFEST" | awk '{print $1}')"
+fi
 EXPERIMENT_MODE="${EXPERIMENT_MODE:-}"
 MIN_CLIENTS="${MIN_CLIENTS:-2}"
 FLOWER_SERVER_ADDRESS="${FLOWER_SERVER_ADDRESS:-}"
@@ -150,7 +156,7 @@ is_sha256() {
 [[ -n "$DATASET_CITATION_URL" ]] || fail "Release record field DATASET_CITATION_URL is not completed."
 [[ "$EDGE_AI_BLUEPRINT_REF" =~ ^[0-9a-f]{40,64}$ ]] || fail "EDGE_AI_BLUEPRINT_REF must be a committed Git SHA."
 is_sha256 "$RUNTIME_REQUIREMENTS_SHA256" || fail "RUNTIME_REQUIREMENTS_SHA256 must be a lowercase SHA-256 digest."
-is_sha256 "$PARTITION_MANIFEST_SHA256" || fail "PARTITION_MANIFEST_SHA256 must be a lowercase SHA-256 digest."
+is_sha256 "$LOCAL_PARTITION_MANIFEST_SHA256" || fail "Local partition manifest is missing: $LOCAL_PARTITION_MANIFEST. Run FL preparation first."
 [[ "$EXPERIMENT_MODE" == "workflow_demo" || "$EXPERIMENT_MODE" == "validated_model" ]] || fail "EXPERIMENT_MODE must be workflow_demo or validated_model."
 [[ "$MIN_CLIENTS" =~ ^[2-9][0-9]*$ ]] || fail "MIN_CLIENTS must be an integer of at least 2; found: ${MIN_CLIENTS@Q}."
 [[ "$FLOWER_SERVER_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || fail "FLOWER_SERVER_HOST (or SERVER_HOST) is missing or invalid."
@@ -343,7 +349,7 @@ set -euo pipefail
 export GROUP_ID="$group_id"
 export EXPECTED_WORKER_COUNT="${#WORKERS[@]}"
 export EXPECTED_REQUIREMENTS_SHA256="$RUNTIME_REQUIREMENTS_SHA256"
-export EXPECTED_MANIFEST_SHA256="$PARTITION_MANIFEST_SHA256"
+export EXPECTED_MANIFEST_SHA256="$LOCAL_PARTITION_MANIFEST_SHA256"
 export WORKSHOP_RUNTIME_ROOT="$WORKSHOP_RUNTIME_ROOT"
 python3 - <<'PYTHON_CHECK'
 import csv
@@ -380,7 +386,7 @@ partition_sha = digest(partition_path)
 if requirements_sha != expected_requirements_sha:
     raise SystemExit("requirements checksum differs from release record")
 if manifest_sha != expected_manifest_sha:
-    raise SystemExit("manifest checksum differs from release record")
+    raise SystemExit("manifest checksum differs from the local partition manifest on the admin machine")
 
 with manifest_path.open(encoding="utf-8") as handle:
     manifest = json.load(handle)
