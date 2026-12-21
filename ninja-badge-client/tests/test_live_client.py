@@ -46,6 +46,8 @@ class Handler(BaseHTTPRequestHandler):
         if "server" in email and email not in Handler.fail_once:
             Handler.fail_once.add(email)
             return self._send(503, {"message": "try later"})
+        if "gateway" in email:
+            return self._send(502, {"message": "bad gateway"})
         if "credits" in email:
             return self._send(402, {"message": "Out of credits"})
         if "guidonly" in email:
@@ -112,3 +114,21 @@ def test_bad_key(server):
         LiveNinjaBadgeClient("wrong", server).issue_badge(
             IssueBadgePayload("b-111", "Ada Lovelace", "a@example.com", "2026-11-20"))
     assert e.value.status == 401 and not e.value.retryable
+
+
+def test_post_502_not_retried(server, tmp_path):
+    """A 502 on issue may follow a processed request: never retried, flagged as maybe issued."""
+    with pytest.raises(NinjaApiError) as e:
+        LiveNinjaBadgeClient("bws_secret", server).issue_badge(
+            IssueBadgePayload("b-111", "Gate Way", "gateway@example.com", "2026-11-20"))
+    assert e.value.status == 502 and not e.value.retryable and e.value.maybe_issued
+    assert "dashboard" in str(e.value)
+
+    cfg = Config(api_key="bws_secret", base_url=server, pass_template_id="b-111",
+                 participation_template_id="b-222")
+    Handler.calls.clear()
+    rep = issue_badges([("Gate Way", "gateway@example.com", "PASS")], "WS", "2026-11-20",
+                       config=cfg, ledger_path=tmp_path / "l.json", min_interval_s=0,
+                       sleep=lambda s: None)
+    assert rep.results[0].status == "failed" and rep.results[0].attempts == 1
+    assert len([c for c in Handler.calls if c[1] == "/awards"]) == 1

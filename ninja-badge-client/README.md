@@ -141,7 +141,8 @@ for r in report.results:
 
 - **Rate limiting:** calls are made one at a time, at least `--min-interval` seconds apart.
 - **Retries:**
-  - Server errors (5xx), 429 errors and connections that failed before being sent are retried up to 3 times with backoff.
+  - 429 and 503 errors and connections that failed before being sent are retried up to 3 times with backoff.
+  - Other server errors (500, 502, 504) on issuing or emailing are not retried: the server may already have acted, so a retry could issue a duplicate. The row is marked `failed` with a message asking you to check the dashboard first. Listing templates retries any 5xx.
   - Other 4xx errors are not retried: 400 (invalid data), 401 (bad key), 402 (out of credits) and 404 (badge not found).
 - **Timeouts are not retried.** If a request times out, BADGES.ninja may already have issued the badge, and a second call would issue a duplicate. The row is marked `failed` with a message asking you to check the dashboard first.
 - **Duplicate protection:** in live mode, each issued badge (with its link) is recorded in `~/.ninja_badge_ledger.json`, keyed by workshop, date and email. The ledger is a local file, so badges issued from another computer or from the dashboard aren't known to it.
@@ -173,4 +174,4 @@ Authentication is the header `X-Api-Key: <key>`. All API-specific code is in `ni
 python -m pytest -q
 ```
 
-The tests cover the badge rules, validation, the share links, email sending, the ledger and the command line. They also exercise the live HTTP code (auth header, request format, 503 retry, 402 not retried, both forms of `awardId`) against a local fake BADGES.ninja server.
+The tests cover the badge rules, validation, the share links, email sending, the ledger and the command line. They also exercise the live HTTP code (auth header, request format, 503 retry, 502 and 402 not retried, both forms of `awardId`) against a local fake BADGES.ninja server.

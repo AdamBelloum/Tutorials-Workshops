@@ -26,3 +26,7 @@ jobs:
 
       - name: Run test suite
         run: python3 -m pytest -q tests
+
+      - name: Run ninja-badge-client tests
+        working-directory: ninja-badge-client
+        run: python3 -m pytest -q tests

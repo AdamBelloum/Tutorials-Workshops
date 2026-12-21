@@ -166,7 +166,14 @@ class LiveNinjaBadgeClient:
                 retry_after = float(ra) if ra else None
             except ValueError:
                 retry_after = None
-            # Per docs: retry only server-side errors; 429 means "not processed", also safe.
+            # 429 and 503 mean "not processed": safe to retry. Other 5xx on a POST
+            # (e.g. a 502/504 from a gateway) may come after the server acted, so a
+            # retry could issue a duplicate award: treat them like a timeout.
+            # A GET only reads, so any 5xx is safe to retry there.
+            if method != "GET" and e.code >= 500 and e.code != 503:
+                raise NinjaApiError(f"BADGES.ninja API {e.code}: {detail}. The request MAY have "
+                                    "been processed; check the BADGES.ninja dashboard before retrying",
+                                    e.code, retryable=False, maybe_issued=True) from None
             raise NinjaApiError(f"BADGES.ninja API {e.code}: {detail}", e.code,
                                 retryable=e.code == 429 or e.code >= 500,
                                 retry_after_s=retry_after) from None
