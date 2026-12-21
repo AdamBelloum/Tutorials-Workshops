@@ -1,4 +1,4 @@
-"""Offline failure-boundary tests; no recovery, Ansible, or network calls."""
+"""Offline failure-boundary tests; no partition generation, Ansible, or network calls."""
 import os
 from pathlib import Path
 import subprocess
@@ -30,7 +30,7 @@ source "$PREPARE_SCRIPT"
 die() { printf '%s\\n' "$*" >&2; exit 2; }
 print_heading() { :; }
 ensure_workshop_activation_allowed() { :; }
-recover_and_stage_fl_partitions() { echo recovery; return "$RECOVERY_STATUS"; }
+prepare_and_stage_fl_partitions() { echo staging; return "$STAGING_STATUS"; }
 publish_prepared_fl_cohort() { echo publish; }
 # Stub destructive workspace cleanup; retain publication in lifecycle assertions.
 start_new_cohort() { publish_prepared_fl_cohort "$1"; }
@@ -45,8 +45,8 @@ fi
 class PreparationFailureBoundaryTests(unittest.TestCase):
     def test_failures_stop_conditional_callers(self):
         cases = (
-            ("COHORT_STATUS", 13, "recovery"),
-            ("RECOVERY_STATUS", 23, "readiness"),
+            ("COHORT_STATUS", 13, "staging"),
+            ("STAGING_STATUS", 23, "readiness"),
             ("PRECHECK_STATUS", 7, "publish"),
             ("POSTCHECK_STATUS", 9, "flower restart"),
         )

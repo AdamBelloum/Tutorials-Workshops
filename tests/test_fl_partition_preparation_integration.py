@@ -33,19 +33,21 @@ if name == "ansible-playbook":
     values = json.loads(argument("--extra-vars"))
     assert argument("--tags") == "fl_partition_data"
     assert argument("-i") == os.environ["WORKSHOP_INVENTORY"]
+    assert values["fl_data_root"] == os.environ["EXPECTED_DATA_ROOT"]
     assert values["workshop_worker_group"] == os.environ["WORKSHOP_WORKER_GROUP"]
     assert values["fl_workshop_client_hosts"] == json.loads(os.environ["EXPECTED_WORKERS"])
     assert values["fl_silo_runtime_root"] == os.environ["WORKSHOP_RUNTIME_ROOT"]
     output = Path(values["fl_data_root"]) / "partitions"
-    manifest_path = output / "partition-manifest.json"
-    raw = manifest_path.read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == os.environ["PARTITION_MANIFEST_SHA256"]
+    raw = (output / "partition-manifest.json").read_bytes()
     manifest = json.loads(raw)
     assert manifest["groups"] == len(values["fl_workshop_client_hosts"])
     for group, entry in manifest["partitions"].items():
         data = (output / group / "train.csv").read_bytes()
         assert hashlib.sha256(data).hexdigest() == entry["sha256"]
-    event.update(type="stage", variables=values)
+    event.update(
+        type="stage", variables=values,
+        manifest_sha256=hashlib.sha256(raw).hexdigest(),
+    )
     status = int(os.environ.get("STAGE_STATUS", "0"))
 elif name == "cohort":
     status = int(os.environ.get("COHORT_STATUS", "0"))
@@ -63,33 +65,33 @@ sys.exit(status)
 '''
 
 
-class PreparationRecoveryWiringTests(unittest.TestCase):
+class PreparationTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve() / "repository"
         self.script_dir = self.root / "scripts/workshops/federated-learning"
         self.script_dir.mkdir(parents=True)
-        for name in (
-            "prepare-workshop.sh", "verify_fl_partition_recovery.py",
-            "prepare_fl_partitions.py",
-        ):
+        for name in ("prepare-workshop.sh", "prepare_fl_partitions.py", "reset_fl_partitions.py"):
             shutil.copyfile(SCRIPTS / name, self.script_dir / name)
         playbook = self.root / "playbooks/fl-workshop-stage-partitions.yml"
         playbook.parent.mkdir()
         shutil.copyfile(ROOT / "playbooks/fl-workshop-stage-partitions.yml", playbook)
         self.inventory = self.root / "inventory.ini"
         self.inventory.write_text("# Offline fixture: never used by real Ansible.\n")
-        self.release = self.root / "release.env"
-        self.release.write_text("# Immutable release fixture.\n")
-        self.tmp = self.root / "tmp"
-        self.tmp.mkdir()
         self.bin = self.root / "fake-bin"
         self.bin.mkdir()
         for name in ("ansible-playbook", "cohort", "flower", "readiness"):
             command = self.bin / name
             command.write_text(FAKE_COMMAND)
             command.chmod(0o755)
+        # The scripts call python3; use the interpreter that has the test
+        # requirements (numpy, pandas) whatever python3 is first on PATH.
+        python3 = self.bin / "python3"
+        python3.write_text(
+            "#!/bin/sh\nexec " + shlex.quote(sys.executable) + ' "$@"\n'
+        )
+        python3.chmod(0o755)
         readiness_impl = self.bin / "readiness-python"
         readiness_impl.write_text(FAKE_COMMAND)
         (self.bin / "readiness").write_text("\n".join((
@@ -98,7 +100,9 @@ class PreparationRecoveryWiringTests(unittest.TestCase):
             "",
         )))
         self.events_path = self.root / "events.jsonl"
-        self.source = self.root / "data/source/train.csv"
+        self.data = self.root / "data"
+        self.partitions = self.data / "partitions"
+        self.source = self.data / "source/train.csv"
         self.source.parent.mkdir(parents=True)
         with self.source.open("w", newline="") as handle:
             writer = csv.writer(handle)
@@ -106,32 +110,21 @@ class PreparationRecoveryWiringTests(unittest.TestCase):
             for label in ("class_a", "class_b"):
                 for index in range(12):
                     writer.writerow((f"{label}_{index}.png", label))
-        result = subprocess.run(
-            [sys.executable, str(self.script_dir / "prepare_fl_partitions.py"),
-             "--data-root", str(self.root / "data"),
-             "--groups", "2", "--seed", "42"],
-            capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        manifest = self.root / "data/partitions/partition-manifest.json"
-        self.manifest_bytes = manifest.read_bytes()
-        self.checksum = hashlib.sha256(self.manifest_bytes).hexdigest()
-        self.evidence = self.root / "data/fl-recovery-manifests" / (self.checksum + ".json")
-        self.evidence.parent.mkdir()
-        self.evidence.write_bytes(self.manifest_bytes)
-        shutil.rmtree(self.root / "data/partitions")
+        self.original_source = self.source.read_bytes()
 
-    def data_snapshot(self):
+    def partition_snapshot(self):
+        """Contents and modification times of every generated file."""
         return {
-            str(path.relative_to(self.root)): path.read_bytes()
-            for path in (self.root / "data").rglob("*") if path.is_file()
+            str(path.relative_to(self.partitions)): (
+                hashlib.sha256(path.read_bytes()).hexdigest(),
+                path.stat().st_mtime_ns,
+            )
+            for path in self.partitions.rglob("*") if path.is_file()
         }
 
     def run_preparation(self, workers=None, group="tier2_workers", **statuses):
         workers = workers if workers is not None else ["worker_z", "worker_a"]
         self.events_path.write_text("")
-        before = self.data_snapshot()
-        release_before = self.release.read_bytes()
         environment = os.environ.copy()
         for key in ("STAGE_STATUS", "COHORT_STATUS", "PREREQUISITE_STATUS", "PARTICIPANT_STATUS"):
             environment.pop(key, None)
@@ -144,13 +137,13 @@ class PreparationRecoveryWiringTests(unittest.TestCase):
             "WORKSHOP_INVENTORY": str(self.inventory),
             "WORKSHOP_WORKER_GROUP": group,
             "WORKSHOP_RUNTIME_ROOT": "/srv/offline-fixture/fl-runtime",
-            "PARTITION_MANIFEST_SHA256": self.checksum,
+            "EXPECTED_DATA_ROOT": str(self.data),
             "EXPECTED_WORKERS": json.dumps(workers),
             "EVENT_LOG": str(self.events_path),
-            "TMPDIR": str(self.tmp),
         })
         environment.update({key: str(value) for key, value in statuses.items()})
         ordered = " ".join(shlex.quote(worker) for worker in workers)
+        group_ids = " ".join(f"group_{index:02d}" for index in range(1, len(workers) + 1))
         runner = r'''
 set -euo pipefail
 source "$SCRIPT_DIR/prepare-workshop.sh"
@@ -165,7 +158,7 @@ publish_prepared_fl_cohort() { record_event publish "$@"; }
 start_new_cohort() { publish_prepared_fl_cohort "$1"; }
 resolve_participant_workers() {
   WORKSHOP_WORKERS=(__ORDERED_WORKERS__)
-  WORKSHOP_GROUP_IDS=(group_01 group_02)
+  WORKSHOP_GROUP_IDS=(__GROUP_IDS__)
 }
 # Conditional callers disable automatic errexit inside called functions.
 if prepare_federated_learning_workshop beginner; then
@@ -174,16 +167,25 @@ else
   status=$?
   exit "$status"
 fi
-'''.replace("__ORDERED_WORKERS__", ordered)
+'''.replace("__ORDERED_WORKERS__", ordered).replace("__GROUP_IDS__", group_ids)
         result = subprocess.run(
             ["bash", "-c", runner], env=environment,
             capture_output=True, text=True, timeout=60,
         )
         events = [json.loads(line) for line in self.events_path.read_text().splitlines()]
-        self.assertEqual(self.data_snapshot(), before, "Preparation changed local source/evidence")
-        self.assertEqual(self.release.read_bytes(), release_before)
-        self.assertEqual(list(self.tmp.iterdir()), [], "Temporary candidate directories leaked")
+        self.assertEqual(self.source.read_bytes(), self.original_source)
         return result, events
+
+    def reset(self):
+        result = subprocess.run(
+            [sys.executable, str(self.script_dir / "reset_fl_partitions.py"),
+             "--repository-root", str(self.root)],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def stage_events(self, events):
+        return [event for event in events if event["type"] == "stage"]
 
     def assert_no_stage_or_publication(self, events):
         self.assertFalse(any(event["type"] in ("stage", "readiness", "publish") for event in events))
@@ -205,56 +207,71 @@ fi
                 self.assertEqual(events[5]["args"], ["beginner"])
                 self.assertEqual(events[6]["phase"], "participant")
                 self.assertEqual(events[7]["args"], ["restart", "--defaults"])
-                self.assertFalse((self.root / "data/partitions").exists())
 
-    def test_existing_manifest_fallback_works_without_local_csv_partitions(self):
-        self.evidence.unlink()
-        manifest = self.root / "data/partitions/partition-manifest.json"
-        manifest.parent.mkdir()
-        manifest.write_bytes(self.manifest_bytes)
-        result, events = self.run_preparation()
+    def test_first_preparation_generates_split_for_inventory_workers(self):
+        self.assertFalse(self.partitions.exists())
+        result, events = self.run_preparation(workers=["w1", "w2", "w3"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(any(event["type"] == "stage" for event in events))
+        manifest = json.loads((self.partitions / "partition-manifest.json").read_text())
+        self.assertEqual(manifest["groups"], 3)
+        self.assertEqual(len(self.stage_events(events)), 1)
+        self.assertNotIn("[y/N]", result.stdout + result.stderr)
 
-    def test_checksum_directory_recovery_layout_works(self):
-        recovered = (
-            self.root / "data/fl-recovery" / self.checksum
-            / "partition-manifest.json"
+    def test_preparing_twice_reuses_the_same_split(self):
+        result, first_events = self.run_preparation()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        first = self.partition_snapshot()
+        result, second_events = self.run_preparation()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.partition_snapshot(), first)
+        self.assertEqual(
+            self.stage_events(first_events)[0]["manifest_sha256"],
+            self.stage_events(second_events)[0]["manifest_sha256"],
         )
-        recovered.parent.mkdir(parents=True)
-        self.evidence.rename(recovered)
-        result, events = self.run_preparation()
+
+    def test_different_worker_count_after_reset_gives_new_split(self):
+        result, first_events = self.run_preparation(workers=["w1", "w2"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(any(event["type"] == "stage" for event in events))
-        self.assertTrue(any(event["type"] == "publish" for event in events))
-        self.assertFalse((self.root / "data/partitions").exists())
+        self.reset()
+        result, second_events = self.run_preparation(workers=["w1", "w2", "w3"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((self.partitions / "partition-manifest.json").read_text())
+        self.assertEqual(manifest["groups"], 3)
+        self.assertNotEqual(
+            self.stage_events(first_events)[0]["manifest_sha256"],
+            self.stage_events(second_events)[0]["manifest_sha256"],
+        )
 
-    def test_missing_evidence_blocks_staging_and_publication(self):
-        self.evidence.unlink()
+    def test_reset_returns_data_to_the_clean_state(self):
+        result, _ = self.run_preparation()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.reset()
+        remaining = sorted(
+            str(path.relative_to(self.data))
+            for path in self.data.rglob("*") if path.is_file()
+        )
+        self.assertEqual(remaining, ["source/train.csv"])
+        self.assertEqual(self.source.read_bytes(), self.original_source)
+
+    def test_flower_server_manager_never_touches_partitions(self):
+        manager = (SCRIPTS / "manage-flower-server.sh").read_text()
+        for reference in ("partitions", "prepare_fl_partitions", "reset_fl_partitions"):
+            self.assertNotIn(reference, manager)
+
+    def test_generation_failure_blocks_staging_and_publication(self):
+        self.source.write_text("image,label\n")
+        self.original_source = self.source.read_bytes()
         result, events = self.run_preparation()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("manifest evidence is missing", result.stderr)
+        self.assertIn("contains no rows", result.stderr)
         self.assert_no_stage_or_publication(events)
 
-    def test_altered_evidence_blocks_staging_and_publication(self):
-        self.evidence.write_bytes(self.manifest_bytes + b"\n")
+    def test_unreadable_inventory_blocks_generation(self):
+        self.inventory.unlink()
         result, events = self.run_preparation()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("evidence checksum mismatch", result.stderr)
-        self.assert_no_stage_or_publication(events)
-
-    def test_changed_worker_count_blocks_staging_and_publication(self):
-        result, events = self.run_preparation(workers=["worker_z", "worker_a", "worker_b"])
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("worker count differs", result.stderr)
-        self.assert_no_stage_or_publication(events)
-
-    def test_changed_source_blocks_staging_and_publication(self):
-        with self.source.open("ab") as handle:
-            handle.write(b"changed.png,class_a\n")
-        result, events = self.run_preparation()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("canonical source checksum differs", result.stderr)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("inventory is not readable", result.stderr)
+        self.assertFalse(self.partitions.exists())
         self.assert_no_stage_or_publication(events)
 
     def test_staging_failure_preserves_status_and_blocks_publication(self):
@@ -268,6 +285,7 @@ fi
         result, events = self.run_preparation(COHORT_STATUS=13)
         self.assertEqual(result.returncode, 13, result.stderr)
         self.assertEqual([event["type"] for event in events], ["cohort"])
+        self.assertFalse(self.partitions.exists())
 
     def test_prerequisite_failure_blocks_publication_in_conditional_caller(self):
         result, events = self.run_preparation(PREREQUISITE_STATUS=7)
