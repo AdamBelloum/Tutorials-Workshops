@@ -35,6 +35,72 @@ def label_seed(seed: int, label: object) -> int:
     return (seed + suffix) % (2**32)
 
 
+def complete_existing_split(
+    partition_root: Path, expected: dict
+) -> dict | None:
+    """Return the existing manifest if it matches the request exactly.
+
+    A split is complete when its manifest records the same source, seed,
+    strategy and group count, every group file matches its recorded
+    checksum, and no group directory exists beyond the requested ones.
+    """
+    manifest_path = partition_root / "partition-manifest.json"
+    if not manifest_path.is_file():
+        return None
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    for key, value in expected.items():
+        if manifest.get(key) != value:
+            return None
+
+    expected_groups = {
+        f"group_{index:02d}" for index in range(1, expected["groups"] + 1)
+    }
+    partitions = manifest.get("partitions")
+    if not isinstance(partitions, dict) or set(partitions) != expected_groups:
+        return None
+    present_groups = {
+        path.name
+        for pattern in ("Group_*", "group_*")
+        for path in partition_root.glob(pattern)
+    }
+    if present_groups != expected_groups:
+        return None
+    for group_id in expected_groups:
+        entry = partitions[group_id]
+        output = partition_root / group_id / "train.csv"
+        if (
+            not isinstance(entry, dict)
+            or not output.is_file()
+            or sha256(output) != entry.get("sha256")
+        ):
+            return None
+    return manifest
+
+
+def print_summary(manifest: dict, manifest_path: Path, reused: bool) -> None:
+    print(
+        json.dumps(
+            {
+                "groups": manifest["groups"],
+                "strategy": manifest["strategy"],
+                "manifest": str(manifest_path),
+                "partition_rows": {
+                    group_id: details["rows"]
+                    for group_id, details in manifest["partitions"].items()
+                },
+                "source_sha256": manifest["source_sha256"],
+                "reused": reused,
+            },
+            sort_keys=True,
+        )
+    )
+
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--groups", type=int, required=True)
 parser.add_argument("--seed", type=int, default=42)
@@ -64,12 +130,22 @@ parser.add_argument(
         "The canonical source remains under --data-root/source/train.csv."
     ),
 )
+parser.add_argument(
+    "--reuse-existing",
+    action="store_true",
+    help=(
+        "Keep --data-root/partitions unchanged when it already holds a "
+        "complete split for the same source, seed, strategy and groups."
+    ),
+)
 args = parser.parse_args()
 
 if args.groups < 1:
     raise SystemExit("--groups must be at least 1")
 if args.alpha <= 0:
     raise SystemExit("--alpha must be greater than 0")
+if args.reuse_existing and args.partition_root is not None:
+    raise SystemExit("--reuse-existing applies only to the default partition root")
 
 data_root = args.data_root.resolve()
 source = data_root / "source" / "train.csv"
@@ -79,6 +155,30 @@ if not source.is_file():
         f"Canonical source CSV not found: {source}. "
         "Run the organiser data-preparation step first."
     )
+
+strategy_name = (
+    "stratified_non_overlapping"
+    if args.partition_strategy == "stratified"
+    else "label_skew_dirichlet_non_overlapping"
+)
+
+if args.reuse_existing:
+    default_root = data_root / "partitions"
+    existing = complete_existing_split(
+        default_root,
+        {
+            "source_file": str(source),
+            "source_sha256": sha256(source),
+            "strategy": strategy_name,
+            "seed": args.seed,
+            "groups": args.groups,
+            "group_id_format": "group_{NN}",
+            "alpha": args.alpha if args.partition_strategy == "label-skew" else None,
+        },
+    )
+    if existing is not None:
+        print_summary(existing, default_root / "partition-manifest.json", True)
+        raise SystemExit(0)
 
 df = pd.read_csv(source)
 required_columns = {"image", "label"}
@@ -181,12 +281,6 @@ stale_manifest = partition_root / "partition-manifest.json"
 if stale_manifest.exists():
     stale_manifest.unlink()
 
-strategy_name = (
-    "stratified_non_overlapping"
-    if args.partition_strategy == "stratified"
-    else "label_skew_dirichlet_non_overlapping"
-)
-
 manifest = {
     "source_file": str(source),
     "source_sha256": sha256(source),
@@ -237,18 +331,4 @@ if total_rows != len(df):
 manifest_path = partition_root / "partition-manifest.json"
 manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
-print(
-    json.dumps(
-        {
-            "groups": args.groups,
-            "strategy": strategy_name,
-            "manifest": str(manifest_path),
-            "partition_rows": {
-                group_id: details["rows"]
-                for group_id, details in manifest["partitions"].items()
-            },
-            "source_sha256": manifest["source_sha256"],
-        },
-        sort_keys=True,
-    )
-)
+print_summary(manifest, manifest_path, False)
