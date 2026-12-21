@@ -37,5 +37,5 @@
         - data/Bank_Personal_Loan_Modelling.csv
         - docs/spark-DA.pdf
 
-# docker-compose.yml is deliberately excluded from the participant bundle.
-# JupyterHub delivery and Spark provisioning are integrated separately.
+# Only the files listed above form the participant bundle. JupyterHub delivery
+# and Spark provisioning (role big_data_spark_runtime) are integrated separately.

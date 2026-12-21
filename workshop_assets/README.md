@@ -98,8 +98,6 @@ Course-specific notes:
   and suggest oral-exam questions (see its `README.md`). The folder is not a
   module and is never deployed: deployment code reads only the `module*`
   folders, which `tests/test_cloud_soa_ta_audit.py` checks.
-- **Big Data**: `big-data/spark/docker-compose.yml` is a legacy file and is not
-  delivered to participants.
 - **HPC**: the folder names under `hpc/openmp-01-basics/` are copied unchanged
   into participants' homes, so they keep their numbered names. Participants get
   both exercise folders.

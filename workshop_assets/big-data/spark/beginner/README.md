@@ -72,7 +72,7 @@ Do not install software, change ports, manage containers or use organiser-only r
 - `participants-instructions.md`: shared guidance for reading the notebooks and executing separately.
 - `outputs/`: contains bounded previews; managed Step 1 downloads use separate `remote-<unique-id>/` subdirectories.
 
-The organiser provisions Spark separately using the managed runtime configuration. The legacy `docker-compose.yml` is not delivered to participant workspaces and is not used for managed provisioning.
+The organiser provisions Spark separately using the managed runtime configuration.
 
 ## Prepared connection — Step 1
 
