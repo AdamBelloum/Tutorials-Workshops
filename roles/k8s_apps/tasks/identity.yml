@@ -83,7 +83,8 @@
     helm upgrade --install cert-manager jetstack/cert-manager \
       --namespace cert-manager \
       --create-namespace \
-      --set installCRDs=true \
+      --version {{ cert_manager_chart_version | quote }} \
+      --set crds.enabled=true \
       --wait \
       --timeout 5m
   args:

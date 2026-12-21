@@ -2,6 +2,14 @@
 # Tier-1 compatibility default; standalone Tier-2 overrides this per play.
 digitafrica_deployment: "{{ tier1 }}"
 
+# Pinned Helm chart versions (M3). A deploy or reconcile must never pull a new
+# chart just because the Helm repository changed: chart upgrades can change
+# resource naming that reset and prepare rely on (e.g. PVC names). Both values
+# match what runs on the Tier 2 platform (checked 21 Dec 2026). Raise them
+# deliberately, after testing a full workshop cycle on the new versions.
+jupyterhub_chart_version: "4.4.2"
+cert_manager_chart_version: "v1.21.3"
+
 # Disabled by default to preserve existing Tier-1 user-image and spawn
 # behaviour. Enabled deployments select a pinned requirements profile from the
 # active workshop state before JupyterLab opens.
