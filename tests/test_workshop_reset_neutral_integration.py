@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,10 +37,25 @@ mock_reconcile() {
 }
 warn() { printf '\n------ WARNING: %s ------\n\n' "$*" >&2; }
 RECONCILIATION_HELPER=mock_reconcile
+# The script runs as text through bash -c, so BASH_SOURCE is unset; supply
+# the folder that reset-workshops.sh normally derives from its own path.
+SCRIPT_DIR="$MOCK_SCRIPT_DIR"
 '''
 
 
-def run_block(patch_status=0, reconcile_status=0, tail=False, completion_status=0):
+ASSESSMENT_HELPER = """#!/usr/bin/env bash
+printf 'EVENT assessment-reset\\n'
+exit "$MOCK_ASSESSMENT_STATUS"
+"""
+
+
+def run_block(patch_status=0, reconcile_status=0, tail=False, completion_status=0,
+              assessment_status=0):
+    script_dir = tempfile.TemporaryDirectory()
+    helper = Path(script_dir.name) / "assessment/reset-assessment-artifacts.sh"
+    helper.parent.mkdir()
+    helper.write_text(ASSESSMENT_HELPER)
+    helper.chmod(0o755)
     environment = dict(os.environ)
     environment.pop("BASH_ENV", None)
     environment.pop("ENV", None)
@@ -47,13 +63,16 @@ def run_block(patch_status=0, reconcile_status=0, tail=False, completion_status=
         MOCK_PATCH_STATUS=str(patch_status),
         MOCK_RECONCILE_STATUS=str(reconcile_status),
         MOCK_COMPLETION_STATUS=str(completion_status),
+        MOCK_ASSESSMENT_STATUS=str(assessment_status),
+        MOCK_SCRIPT_DIR=script_dir.name,
     )
     script = SETUP + BLOCK
     script += TAIL if tail else "\nprintf 'EVENT next-boundary\\n'\n"
-    return subprocess.run(
-        ["bash", "-c", script],
-        env=environment, capture_output=True, text=True, timeout=10,
-    )
+    with script_dir:
+        return subprocess.run(
+            ["bash", "-c", script],
+            env=environment, capture_output=True, text=True, timeout=10,
+        )
 
 
 class ResetNeutralIntegrationTests(unittest.TestCase):
@@ -101,6 +120,16 @@ class ResetNeutralIntegrationTests(unittest.TestCase):
         self.assertNotIn("RESET INCOMPLETE", result.stdout)
         self.assertIn("------ WARNING:", result.stderr)
         self.assertIn("fresh notebook startup", result.stderr)
+        self.assertIn("EVENT assessment-reset", result.stdout)
+        self.assertNotIn("unbound variable", result.stderr)
+        self.assertNotIn("helper missing", result.stderr)
+
+    def test_assessment_helper_failure_only_warns(self):
+        result = run_block(tail=True, assessment_status=3)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("RESET COMPLETE", result.stdout)
+        self.assertIn("EVENT assessment-reset", result.stdout)
+        self.assertIn("Collected assessment submissions remain", result.stderr)
 
     def test_completion_patch_failure_blocks_success(self):
         for status in (1, 9):
