@@ -8,13 +8,13 @@ NOSLEEP = dict(sleep=lambda s: None, min_interval_s=0)
 
 def test_dry_run_assigns_badges_links_and_handles_errors():
     people = [
-        {"Name": "Ada Lovelace", "E-mail": "ada@x.com", "Assessment Status": "Passed"},
-        {"name": "Alan Turing", "email": "alan+flaky@x.com", "status": "FAIL"},
-        {"name": "Grace Hopper", "email": "grace+fail@x.com"},
+        {"Name": "Ada Lovelace", "E-mail": "ada@example.com", "Assessment Status": "Passed"},
+        {"name": "Alan Turing", "email": "alan+flaky@example.com", "status": "FAIL"},
+        {"name": "Grace Hopper", "email": "grace+fail@example.com"},
         {"name": "", "email": "bad"},
-        ("Dup One", "d@x.com"), ("Dup Two", "D@x.com"),
-        {"name": "Ana", "email": "ana@x.com"},                                     # < 5 chars
-        {"name": "Edsger Dijkstra", "email": "e@x.com", "status": "FAIL", "badge": "PASS"},  # override
+        ("Dup One", "d@example.com"), ("Dup Two", "D@example.com"),
+        {"name": "Ana", "email": "ana@example.com"},                                     # < 5 chars
+        {"name": "Edsger Dijkstra", "email": "e@example.com", "status": "FAIL", "badge": "PASS"},  # override
     ]
     rep = issue_badges(people, "WS", "2026-11-20", dry_run=True, config=Config(), **NOSLEEP)
     r = rep.results
@@ -31,15 +31,15 @@ def test_dry_run_assigns_badges_links_and_handles_errors():
 
 def test_send_email():
     mock = MockNinjaBadgeClient()
-    rep = issue_badges([("Ada Lovelace", "ada@x.com", "PASS")], "WS", "2026-11-20",
+    rep = issue_badges([("Ada Lovelace", "ada@example.com", "PASS")], "WS", "2026-11-20",
                        client=mock, config=Config(), send_email=True, **NOSLEEP)
     assert rep.results[0].email_sent == "yes"
-    assert mock.sent_emails == [(rep.results[0].award_id, "ada@x.com")]
+    assert mock.sent_emails == [(rep.results[0].award_id, "ada@example.com")]
 
 
 def test_live_requires_config():
     with pytest.raises(ValueError, match="api_key"):
-        issue_badges([("Ada Lovelace", "a@x.com")], "WS", "2026-11-20", config=Config())
+        issue_badges([("Ada Lovelace", "a@example.com")], "WS", "2026-11-20", config=Config())
 
 
 def test_ledger_skips_and_returns_stored_link(tmp_path):
@@ -47,8 +47,8 @@ def test_ledger_skips_and_returns_stored_link(tmp_path):
         mode = "live"
     cfg = Config(api_key="k", pass_template_id="P", participation_template_id="Q")
     kw = dict(config=cfg, client=LiveLikeMock(), ledger_path=tmp_path / "l.json", **NOSLEEP)
-    r1 = issue_badges([("Ada Lovelace", "a@x.com", "PASS")], "WS", "2026-11-20", **kw)
-    r2 = issue_badges([("Ada Lovelace", "a@x.com", "PASS"), ("Bob Brown", "b@x.com")], "WS", "2026-11-20", **kw)
+    r1 = issue_badges([("Ada Lovelace", "a@example.com", "PASS")], "WS", "2026-11-20", **kw)
+    r2 = issue_badges([("Ada Lovelace", "a@example.com", "PASS"), ("Bob Brown", "b@example.com")], "WS", "2026-11-20", **kw)
     assert r1.results[0].template_id == "P"
     assert [x.status for x in r2.results] == ["skipped", "issued"]
     assert r2.results[0].badge_url == r1.results[0].badge_url != ""
@@ -57,7 +57,7 @@ def test_ledger_skips_and_returns_stored_link(tmp_path):
 
 def test_cli_dry_run(tmp_path, capsys):
     f = tmp_path / "p.csv"
-    f.write_text("name,email,assessment_status\nAda Lovelace,ada@x.com,PASS\nAlan Turing,alan@x.com,\n")
+    f.write_text("name,email,assessment_status\nAda Lovelace,ada@example.com,PASS\nAlan Turing,alan@example.com,\n")
     out = tmp_path / "report.csv"
     code = main([str(f), "-n", "WS", "-d", "2026-11-20", "--dry-run", "-q", "-o", str(out)])
     data = json.loads(capsys.readouterr().out)
@@ -68,7 +68,7 @@ def test_cli_dry_run(tmp_path, capsys):
 
 def test_cli_errors(tmp_path):
     f = tmp_path / "p.csv"
-    f.write_text("name,email\nAda Lovelace,a@x.com\n")
+    f.write_text("name,email\nAda Lovelace,a@example.com\n")
     assert main([str(f), "-n", "WS", "-d", "20/11/2026", "--dry-run", "-q"]) == 2
     assert main([str(f), "--dry-run", "-q"]) == 2   # missing workshop name/date
 

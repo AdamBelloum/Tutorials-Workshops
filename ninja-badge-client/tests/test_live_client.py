@@ -35,7 +35,11 @@ class Handler(BaseHTTPRequestHandler):
         Handler.calls.append(("POST", self.path, body))
         if not self._auth():
             return
-        p = body["parameters"]
+        # The live API reads fields from the top level of the body (commit 8d75f55);
+        # reject the old {"parameters": ...} wrapper as the real service does.
+        if "parameters" in body:
+            return self._send(400, {"message": "missing required parameter: badgeId"})
+        p = body
         if self.path.endswith("/send"):
             return self._send(200, "email sent")
         email = p["recipient"]["email"]
@@ -72,8 +76,8 @@ def test_live_issue_end_to_end(server, tmp_path):
                  pass_template_id="https://api.badges.ninja/certify-badge/badge/b-111",  # URL form accepted
                  participation_template_id="b-222")
     rep = issue_badges(
-        [("Ada Lovelace", "ada@x.com", "PASS"), ("Retry Person", "server@x.com", "FAIL"),
-         ("Guid Person", "guidonly@x.com"), ("No Credits", "credits@x.com")],
+        [("Ada Lovelace", "ada@example.com", "PASS"), ("Retry Person", "server@example.com", "FAIL"),
+         ("Guid Person", "guidonly@example.com"), ("No Credits", "credits@example.com")],
         "Cloud WS", "2026-11-20", config=cfg, ledger_path=tmp_path / "l.json",
         send_email=True, min_interval_s=0, sleep=lambda s: None,
     )
@@ -89,13 +93,13 @@ def test_live_issue_end_to_end(server, tmp_path):
 
     method, path, body = Handler.calls[0]
     assert (method, path) == ("POST", "/awards")
-    assert body == {"parameters": {"badgeId": "b-111",
-                                   "recipient": {"name": "Ada Lovelace", "email": "ada@x.com"},
-                                   "issuedOn": "2026-11-20"}}
+    assert body == {"badgeId": "b-111",
+                    "recipient": {"name": "Ada Lovelace", "email": "ada@example.com"},
+                    "issuedOn": "2026-11-20"}
     assert Handler.calls[1] == ("POST", f"/awards/{GUID}/send",
-                                {"parameters": {"awardId": GUID, "email": "ada@x.com"}})
+                                {"awardId": GUID, "email": "ada@example.com"})
     issue_bodies = [b for m, pth, b in Handler.calls if pth == "/awards"]
-    assert issue_bodies[1]["parameters"]["badgeId"] == "b-222"
+    assert issue_bodies[1]["badgeId"] == "b-222"
 
 
 def test_list_templates(server):
@@ -106,5 +110,5 @@ def test_list_templates(server):
 def test_bad_key(server):
     with pytest.raises(NinjaApiError) as e:
         LiveNinjaBadgeClient("wrong", server).issue_badge(
-            IssueBadgePayload("b-111", "Ada Lovelace", "a@x.com", "2026-11-20"))
+            IssueBadgePayload("b-111", "Ada Lovelace", "a@example.com", "2026-11-20"))
     assert e.value.status == 401 and not e.value.retryable
