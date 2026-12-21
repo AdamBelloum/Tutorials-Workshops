@@ -12,11 +12,25 @@
 #  ansible.builtin.set_fact:
 #    k3s_join_token: "{{ hostvars[digitafrica_deployment.k3s_server_host].k3s_node_token_decoded }}"
 
+# Install only when the service is not running, so a failed join is retried
+# on the next run (`creates:` on the binary skipped it for good).
+- name: Check whether the k3s agent service is active
+  ansible.builtin.command: systemctl is-active --quiet k3s-agent
+  register: k3s_agent_service
+  changed_when: false
+  failed_when: false
+
+# Pinned installer from the k3s release tag; see k3s_server/tasks/install.yml.
 - name: Install k3s agent (join configured k3s server)
   ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ digitafrica_deployment.k3s_version }}" K3S_URL="https://{{ hostvars[digitafrica_deployment.k3s_server_host].ansible_host }}:6443" K3S_TOKEN="{{ k3s_join_token }}" sh -s - agent
+    set -euo pipefail
+    installer="$(mktemp)"
+    trap 'rm -f "$installer"' EXIT
+    curl -sfL "https://raw.githubusercontent.com/k3s-io/k3s/{{ digitafrica_deployment.k3s_version | urlencode }}/install.sh" -o "$installer"
+    INSTALL_K3S_VERSION="{{ digitafrica_deployment.k3s_version }}" K3S_URL="https://{{ hostvars[digitafrica_deployment.k3s_server_host].ansible_host }}:6443" K3S_TOKEN="{{ k3s_join_token }}" sh "$installer" agent
   args:
-    creates: /usr/local/bin/k3s
+    executable: /bin/bash
+  when: k3s_agent_service.rc != 0
 
 - name: Wait for node to appear in the cluster
   ansible.builtin.shell: |

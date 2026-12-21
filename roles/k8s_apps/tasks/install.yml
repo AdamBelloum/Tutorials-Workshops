@@ -783,15 +783,25 @@
     - workshop_seed
     - workshop_application_reconciliation
 
+# Installs the pinned helm_version from that release's installer script (which
+# verifies the download's checksum). An existing helm is left as it is.
 - name: Install helm if missing
   ansible.builtin.shell: |
-    set -e
-    if ! command -v helm >/dev/null 2>&1; then
-      curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+    set -euo pipefail
+    if command -v helm >/dev/null 2>&1; then
+      helm version --short
+      exit 0
     fi
-    helm version
+    installer="$(mktemp)"
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL "https://raw.githubusercontent.com/helm/helm/{{ helm_version }}/scripts/get-helm-3" -o "$installer"
+    DESIRED_VERSION="{{ helm_version }}" bash "$installer"
+    helm version --short
+    echo "HELM_INSTALLED"
   args:
     executable: /bin/bash
+  register: helm_install
+  changed_when: "'HELM_INSTALLED' in helm_install.stdout"
 
 - name: Reconcile Cloud Computing SOA Module 3 teaching assets
   ansible.builtin.include_tasks:

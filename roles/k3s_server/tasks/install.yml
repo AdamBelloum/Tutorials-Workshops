@@ -1,13 +1,30 @@
+# Install only when the service is not running. Unlike `creates:` on the
+# binary, this retries an installation that stopped after the download.
+- name: Check whether the k3s server service is active
+  ansible.builtin.command: systemctl is-active --quiet k3s
+  register: k3s_server_service
+  changed_when: false
+  failed_when: false
+
+# The installer comes from the k3s release tag that matches k3s_version, not
+# from get.k3s.io (which always serves the newest script). It is downloaded to
+# a file first, so a failed download stops the task instead of running an
+# empty script. The installer verifies the k3s binary's checksum.
 - name: Install k3s server
   ansible.builtin.shell: |
-    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ digitafrica_deployment.k3s_version }}" sh -s - server \
+    set -euo pipefail
+    installer="$(mktemp)"
+    trap 'rm -f "$installer"' EXIT
+    curl -sfL "https://raw.githubusercontent.com/k3s-io/k3s/{{ digitafrica_deployment.k3s_version | urlencode }}/install.sh" -o "$installer"
+    INSTALL_K3S_VERSION="{{ digitafrica_deployment.k3s_version }}" sh "$installer" server \
       --write-kubeconfig-mode 644 \
       --cluster-cidr "{{ digitafrica_deployment.k3s_cluster_cidr }}" \
       --service-cidr "{{ digitafrica_deployment.k3s_service_cidr }}" \
       {% if digitafrica_deployment.expose_mode == 'ingress' %} --disable servicelb {% endif %} \
       {% if digitafrica_deployment.expose_mode != 'ingress' %} --disable traefik {% endif %}
   args:
-    creates: /usr/local/bin/k3s
+    executable: /bin/bash
+  when: k3s_server_service.rc != 0
 
 - name: Read k3s node token
   ansible.builtin.slurp:
