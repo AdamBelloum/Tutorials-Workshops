@@ -14,20 +14,20 @@ The prepared `group_XX` files are disjoint partitions of `source/train.csv`.
 Together, they must cover every source metadata row exactly. The organiser
 workflow verifies this relationship using the manifest.
 
-## Current local preparation
+## Partition lifecycle
 
-The currently prepared local data contain two partitions:
+`source/` and `partitions/` are prepared locally on the admin machine and are
+not committed.
 
-- `partitions/group_01/train.csv`
-- `partitions/group_02/train.csv`
-
-The associated manifest records 5,656 source rows and this source SHA-256
-digest:
-
-    c3a8c96436fafb8d97216eddc1d3c479d1ce4e280e598eded03ca9713401921b
-
-The number, names, and contents of prepared partitions may change when a
-workshop organiser prepares a new session.
+- **Prepare:** FL workshop preparation creates one partition per worker VM in
+  the selected inventory, with a fixed seed. If `partitions/` already holds a
+  complete split for that number of workers and the same source, it is reused
+  unchanged. The partitions are then copied to the workers.
+- **Restart or stop Flower:** the partitions are left alone.
+- **Readiness check:** each worker's manifest must match
+  `partitions/partition-manifest.json`.
+- **Reset:** the FL workshop reset deletes `partitions/` and keeps
+  `source/train.csv`.
 
 ## Source, citation, and terms
 

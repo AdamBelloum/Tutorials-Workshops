@@ -1,4 +1,4 @@
-"""Offline FL partition recovery tests using temporary synthetic data."""
+"""Offline FL partition generator tests using temporary synthetic data."""
 import csv
 import hashlib
 import json
@@ -19,7 +19,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-class PartitionRecoveryTests(unittest.TestCase):
+class PartitionGeneratorTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -54,16 +54,16 @@ class PartitionRecoveryTests(unittest.TestCase):
             for path in partition_root.rglob("*") if path.is_file()
         }
 
-    def test_deleted_partitions_reproduce_pinned_manifest(self):
+    def test_regeneration_reproduces_the_same_manifest(self):
         manifest = self.generate()
-        pinned_digest = digest(manifest)
+        first_digest = digest(manifest)
         original = self.snapshot()
 
         # Delete only this test's generated temporary directory.
         shutil.rmtree(self.root / "partitions")
-        recovered_manifest = self.generate()
+        regenerated_manifest = self.generate()
 
-        self.assertEqual(digest(recovered_manifest), pinned_digest)
+        self.assertEqual(digest(regenerated_manifest), first_digest)
         self.assertEqual(self.snapshot(), original)
         self.assertEqual(self.source.read_bytes(), self.original_source)
 
@@ -74,7 +74,7 @@ class PartitionRecoveryTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), original)
         self.assertEqual(self.source.read_bytes(), self.original_source)
 
-    def test_changed_worker_count_requires_new_manifest_reference(self):
+    def test_changed_worker_count_gives_a_new_manifest(self):
         old_digest = digest(self.generate(groups=2))
         manifest_path = self.generate(groups=3)
         self.assertNotEqual(digest(manifest_path), old_digest)
@@ -87,10 +87,9 @@ class PartitionRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(self.source.read_bytes(), self.original_source)
 
-
-    def test_temporary_output_preserves_pinned_manifest_and_existing_data(self):
+    def test_explicit_output_matches_default_and_keeps_existing_data(self):
         original_manifest = self.generate()
-        pinned_digest = digest(original_manifest)
+        default_digest = digest(original_manifest)
         original_partitions = self.snapshot()
         temporary_output = Path(self.temporary.name) / "candidate-partitions"
 
@@ -106,7 +105,7 @@ class PartitionRecoveryTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         candidate_manifest = temporary_output / "partition-manifest.json"
-        self.assertEqual(digest(candidate_manifest), pinned_digest)
+        self.assertEqual(digest(candidate_manifest), default_digest)
         candidate_files = {
             str(path.relative_to(temporary_output)): digest(path)
             for path in temporary_output.rglob("*") if path.is_file()
@@ -135,7 +134,6 @@ class PartitionRecoveryTests(unittest.TestCase):
                 )
                 self.assertEqual(self.snapshot(), original_partitions)
                 self.assertEqual(self.source.read_bytes(), self.original_source)
-
 
     def test_unsafe_explicit_output_is_rejected_without_changes(self):
         self.generate()
@@ -176,83 +174,8 @@ class PartitionRecoveryTests(unittest.TestCase):
                 self.assertTrue(linked.is_symlink())
                 self.assertEqual(list(target.iterdir()), [])
 
-    def test_checksum_gated_recovery_verifier(self):
-        pinned_digest = digest(self.generate())
-        original = self.snapshot()
-        verifier = GENERATOR.with_name("verify_fl_partition_recovery.py")
 
-        cases = (
-            ("matching", pinned_digest, "42", 0),
-            ("wrong checksum", "0" * 64, "42", 3),
-            ("changed seed", pinned_digest, "43", 3),
-        )
-        for name, expected, seed, status in cases:
-            with self.subTest(case=name):
-                result = subprocess.run(
-                    [
-                        sys.executable, str(verifier),
-                        "--data-root", str(self.root),
-                        "--groups", "2",
-                        "--seed", seed,
-                        "--expected-manifest-sha256", expected,
-                    ],
-                    text=True, capture_output=True, timeout=30,
-                )
-                self.assertEqual(result.returncode, status, result.stderr)
-                self.assertEqual(self.snapshot(), original)
-                self.assertEqual(self.source.read_bytes(), self.original_source)
-                if status == 0:
-                    evidence = json.loads(result.stdout)
-                    self.assertTrue(evidence["recovery_verified"])
-                    self.assertFalse(evidence["published"])
-                    self.assertFalse(evidence["workers_staged"])
-                else:
-                    self.assertIn("differs from the recorded checksum", result.stderr)
-
-
-    def test_retained_evidence_recovers_without_partition_directory(self):
-        manifest = self.generate()
-        raw = manifest.read_bytes()
-        expected = digest(manifest)
-        evidence = Path(self.temporary.name) / "retained-manifest.json"
-        evidence.write_bytes(raw)
-        shutil.rmtree(self.root / "partitions")
-
-        verifier = GENERATOR.with_name("verify_fl_partition_recovery.py")
-        command = [
-            sys.executable, str(verifier),
-            "--recovery-manifest", str(evidence),
-            "--expected-manifest-sha256", expected,
-        ]
-        result = subprocess.run(
-            command, text=True, capture_output=True, timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(json.loads(result.stdout)["recovery_verified"])
-        self.assertFalse((self.root / "partitions").exists())
-        self.assertEqual(self.source.read_bytes(), self.original_source)
-        self.assertEqual(evidence.read_bytes(), raw)
-
-        # A changed source must be rejected before candidate generation.
-        self.source.write_bytes(self.original_source + b"changed.png,class_a\n")
-        result = subprocess.run(
-            command, text=True, capture_output=True, timeout=30,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("canonical source checksum differs", result.stderr)
-        self.assertFalse((self.root / "partitions").exists())
-
-        # Altered retained evidence must also be rejected.
-        self.source.write_bytes(self.original_source)
-        evidence.write_bytes(raw + b"\n")
-        result = subprocess.run(
-            command, text=True, capture_output=True, timeout=30,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("recovery manifest checksum mismatch", result.stderr)
-        self.assertFalse((self.root / "partitions").exists())
-
-    def test_recovery_preserves_partition_integrity(self):
+    def test_partitions_are_complete_and_disjoint(self):
         manifest = json.loads(self.generate().read_text())
         seen = set()
         for group, entry in manifest["partitions"].items():
