@@ -39,6 +39,13 @@ elif args[0] == "delete":
         ]
     state["pvc"] += state.pop("appears_on_delete", [])
     state_file.write_text(json.dumps(state))
+elif args[0] == "exec":
+    assert args[1:5] == ["deploy/hub", "--", "python3", "-c"], args
+    assert args[6:] == [state.get("hub_url", "/"), "group_[0-9]{2,}"], args
+    compile(args[5], "hub", "exec")
+    if state.get("fail_exec"):
+        sys.exit("still present after deletion: group_01")
+    print("\n".join(state.get("hub_users", [])))
 else:
     sys.exit("unexpected: " + repr(args))
 '''
@@ -258,6 +265,57 @@ start_new_cohort ""
             pvc=[volume("claim-1", "group_01")], ignore_delete=True
         )
         self.assertNotEqual(result.returncode, 0)
+
+
+class DeleteUsersTests(unittest.TestCase):
+    """The part that runs inside the hub container is replaced by a fake."""
+    def test_deleted_users_are_listed(self):
+        for base_url, expected in ((None, "/"), ("/jupyter", "/jupyter/"),
+                                   ("/jupyter/", "/jupyter/")):
+            with self.subTest(base_url=base_url):
+                hub = dict(ADMIN_VALUES["hub"])
+                if base_url:
+                    hub["baseUrl"] = base_url
+                result, deleted = operation(
+                    "delete-users", values={"hub": hub}, hub_url=expected,
+                    hub_users=["group_01", "group_07"],
+                    pvc=[volume("claim-admin", "admin")])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(deleted, [])
+                self.assertIn("Deleted JupyterHub user: group_01", result.stdout)
+                self.assertIn("Deleted JupyterHub user: group_07", result.stdout)
+
+    def test_no_participants_is_success(self):
+        result, _ = operation("delete-users")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Deleted", result.stdout)
+        self.assertIn("Verified", result.stdout)
+
+    def test_refused_while_a_workspace_or_server_exists(self):
+        for cluster in ({"pvc": [volume("claim-1", "group_01")]},
+                        {"pods": [server("jupyter-1", "group_01")]}):
+            with self.subTest(cluster=cluster):
+                # The fake hub would fail, so only the refusal gives this message.
+                result, _ = operation("delete-users", fail_exec=True, **cluster)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("still", result.stderr)
+                self.assertNotIn("still present after deletion", result.stderr)
+
+    def test_hub_failure_is_an_error(self):
+        result, _ = operation("delete-users", fail_exec=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("still present after deletion: group_01", result.stderr)
+        self.assertNotIn("Verified", result.stdout)
+
+    def test_reset_deletes_users_only_with_the_accounts(self):
+        call = "run_participant_workspaces delete-users"
+        self.assertEqual(RESET.count(call), 1)
+        block = RESET[RESET.index('"$COHORT_HELPER" "${workspace_args[@]}"'):
+                      RESET.index("# BEGIN NEUTRAL RESET RECONCILIATION")]
+        accounts, kept = block.split("\nelse\n")
+        self.assertIn('if [[ "$ACCOUNT_ACTION" == delete ]]', accounts)
+        self.assertLess(accounts.index('"$IDENTITY_RESET_HELPER"'), accounts.index(call))
+        self.assertNotIn(call, kept)
 
 
 if __name__ == "__main__":

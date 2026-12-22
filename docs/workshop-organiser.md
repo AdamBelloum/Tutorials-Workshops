@@ -57,7 +57,8 @@ It first asks what to do with the participant accounts:
 - **Keep accounts, groups, passwords and credential exports** (default): the
   same accounts are reused for the following workshop.
 - **Delete participant accounts, matching groups and credential exports**:
-  provision new ones before the next workshop.
+  also removes the participants from JupyterHub's user list. Provision new
+  accounts before the next workshop.
 
 With either choice, it then:
 

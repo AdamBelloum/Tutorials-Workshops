@@ -7,7 +7,8 @@ PARTICIPANT_WORKSPACES_PY="$(
   cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd
 )/participant_workspaces.py"
 
-# Print the remote script for one operation: status, stop-servers, plan, delete.
+# Print the remote script for one operation: status, stop-servers, plan, delete,
+# delete-users.
 participant_workspaces_script() {
   local operation="$1" code
   code="$(cat -- "$PARTICIPANT_WORKSPACES_PY")" || return 1

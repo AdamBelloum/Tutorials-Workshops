@@ -6,7 +6,8 @@
 #      Jupyter servers.
 #   2. Run the cleanup of every workshop. If one fails, stop after the others.
 #   3. Delete the participants' persistent JupyterHub workspaces.
-#   4. Optionally delete inventory-derived Keycloak users and matching groups.
+#   4. Optionally delete inventory-derived Keycloak users and matching groups, and
+#      the participants in the JupyterHub database.
 #
 # The active workshop state is restored to neutral. Administrators, service accounts,
 # and unrelated realm records are preserved.
@@ -156,7 +157,7 @@ printf '%s\n' \
   'Administrators, service accounts and unrelated realm records are preserved.' \
   'A failed or unverified cleanup blocks preparation of another workshop.'
 if [[ "$ACCOUNT_ACTION" == delete ]]; then
-  printf '%s\n' 'Also DELETE participant Keycloak users/groups and matching credential exports.'
+  printf '%s\n' 'Also DELETE participant Keycloak users/groups, JupyterHub users and matching credential exports.'
   printf 'Confirm DESTRUCTIVE workshop reset AND account deletion? [y/N]: '
 else
   printf '%s\n' 'KEEP participant accounts, groups, passwords and credential exports.'
@@ -317,6 +318,10 @@ if [[ "$ACCOUNT_ACTION" == delete ]]; then
   fi
 
   "$IDENTITY_RESET_HELPER" "${identity_reset_args[@]}"
+
+  printf '%s\n' 'Deleting the participants from the JupyterHub database...'
+  run_participant_workspaces delete-users ||
+    fail 'JupyterHub users were not deleted; cleanup remains in_progress.'
 else
   printf '%s\n' 'Participant identities and credential exports preserved.'
 fi
