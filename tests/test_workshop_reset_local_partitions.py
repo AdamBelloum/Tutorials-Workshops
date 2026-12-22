@@ -4,18 +4,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import test_workshop_reset_runtime_dispatch as dispatch
 
 HELPER = dispatch.ROOT / (
     "scripts/workshops/federated-learning/reset_fl_partitions.py"
 )
-BOUNDARY = "workspace_args=(delete-workspaces --yes)"
-if dispatch.SOURCE.count(BOUNDARY) != 1:
-    raise RuntimeError("Expected unique workspace boundary")
-# Execute the actual dispatch AND local cleanup, unlike the original fixture.
-EXTENDED_BLOCK = dispatch.SOURCE.split(dispatch.START, 1)[1].split(BOUNDARY, 1)[0]
 
 
 def context(workshop="federated-learning", module="none"):
@@ -25,11 +19,10 @@ def context(workshop="federated-learning", module="none"):
 
 
 def run_wiring(data, local_status=0, worker_status=0, spark_status=0):
-    with patch.object(dispatch, "BLOCK", EXTENDED_BLOCK):
-        return dispatch.run_dispatch(
-            data, fl_cleanup_status=worker_status, teardown_status=spark_status,
-            local_cleanup_status=local_status,
-        )
+    return dispatch.run_dispatch(
+        data, fl_cleanup_status=worker_status, teardown_status=spark_status,
+        local_cleanup_status=local_status,
+    )
 
 
 class LocalCleanupWiringTests(unittest.TestCase):
@@ -63,10 +56,10 @@ class LocalCleanupWiringTests(unittest.TestCase):
         self.assertTrue(calls[0].startswith("FL_DATA "))
         self.assertNotIn("EVENT workspace-boundary", result.stdout)
 
-    def test_missing_local_helper_blocks_workspace(self):
+    def test_missing_local_helper_blocks_all_removal(self):
         result, calls = run_wiring(context(), local_status=None)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls, [])
         self.assertIn("Missing FL partition cleanup helper", result.stderr)
         self.assertNotIn("EVENT workspace-boundary", result.stdout)
 

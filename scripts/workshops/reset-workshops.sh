@@ -323,26 +323,13 @@ case "$cleanup_workshop" in
     [[ "$cleanup_module" == none ]] ||
       fail 'Unsupported FL cleanup module.'
 
-    fl_data_reset_playbook="$REPOSITORY_ROOT/playbooks/reset-fl-worker-data.yml"
-    [[ -r "$fl_data_reset_playbook" ]] ||
-      fail "Missing FL worker-data cleanup playbook: $fl_data_reset_playbook"
-    command -v ansible-playbook >/dev/null 2>&1 ||
-      fail 'Required command not found: ansible-playbook.'
-
-    printf '%s\n' \
-      'FL baseline runtime stop already ran; no duplicate stop dispatched.' \
-      'Removing generated FL data from the selected inventory workers...'
-
-    if ansible-playbook \
-      -i "$INVENTORY_PATH" \
-      "$fl_data_reset_playbook" \
-      -e "fl_reset_worker_group=$WORKER_GROUP"; then
-      printf '%s\n' \
-        'FL worker-data cleanup verified; installed application assets preserved.'
+    # The Flower server was already stopped, before the participant servers.
+    if "$FL_RESET_HELPER" --data-only </dev/null; then
+      printf '%s\n' 'FL data reset stage returned successfully.'
     else
       fl_cleanup_status=$?
       printf '%s\n' \
-        'FL worker-data cleanup failed; cleanup remains in_progress.' >&2
+        'FL data reset failed; cleanup remains in_progress.' >&2
       exit "$fl_cleanup_status"
     fi
     ;;
@@ -375,25 +362,6 @@ esac
 # Spark/Big Data reset runs only for the saved big-data:spark route above.
 # Other workshops (FL, HPC, AI, SOA, neutral) never invoke Spark cleanup.
 # END SAVED-CONTEXT RUNTIME DISPATCH
-
-# Clean local partitions only for the saved FL cleanup context.
-# Reset never regenerates data.
-if [[ "$cleanup_workshop" == federated-learning ]]; then
-  fl_partition_reset_helper="$SCRIPT_DIR/federated-learning/reset_fl_partitions.py"
-  [[ -r "$fl_partition_reset_helper" ]] ||
-    fail "Missing FL partition cleanup helper: $fl_partition_reset_helper"
-
-  printf '%s\n' 'Removing local generated FL partitions; preserving canonical source...'
-  if python3 "$fl_partition_reset_helper" \
-    --repository-root "$REPOSITORY_ROOT"; then
-    printf '%s\n' 'Local FL partition cleanup verified.'
-  else
-    partition_cleanup_status=$?
-    printf '%s\n' \
-      'Local FL partition cleanup failed; cleanup remains in_progress.' >&2
-    exit "$partition_cleanup_status"
-  fi
-fi
 
 workspace_args=(delete-workspaces --yes)
 "$COHORT_HELPER" "${workspace_args[@]}"

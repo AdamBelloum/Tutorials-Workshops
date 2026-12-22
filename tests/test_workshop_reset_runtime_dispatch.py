@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 RESET = ROOT / "scripts/workshops/reset-workshops.sh"
 SOURCE = RESET.read_text()
+FL_RESET = ROOT / (
+    "scripts/workshops/federated-learning/reset-federated-learning-workshop.sh")
 START = "# BEGIN SAVED-CONTEXT RUNTIME DISPATCH"
 END = "# END SAVED-CONTEXT RUNTIME DISPATCH"
 if SOURCE.count(START) != 1 or SOURCE.count(END) != 1:
@@ -17,14 +20,23 @@ BLOCK = SOURCE.split(START, 1)[1].split(END, 1)[0]
 
 
 def run_dispatch(data, teardown_status=0, remote_status=0, duplicate=False,
-                 fl_cleanup_status=0, local_cleanup_status=None, answer="",
+                 fl_cleanup_status=0, local_cleanup_status=0, answer="",
                  consume_stdin=False, remote_stdout="", namespace_exported=True,
                  module3_removal_status=0):
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary)
         script_dir = directory
         (script_dir / "federated-learning").mkdir()
-        # Optional fake local helper for extended wiring tests only.
+        # The real FL reset script, with a fake context, Ansible and local helper.
+        fl_reset = script_dir / "federated-learning" / FL_RESET.name
+        shutil.copy2(FL_RESET, fl_reset)
+        (script_dir / "lib").mkdir()
+        (script_dir / "lib/workshop-context.sh").write_text(
+            "load_workshop_context() {\n"
+            f"  WORKSHOP_CONTEXT_REPOSITORY_ROOT='{directory}'\n"
+            "  DIGITAFRICA_INVENTORY=mock-inventory\n"
+            "  DIGITAFRICA_DEPLOYMENT_WORKER_GROUP=mock-workers\n"
+            "}\n")
         if local_cleanup_status is not None:
             (script_dir / "federated-learning" / "reset_fl_partitions.py").write_text(
                 'import os, sys\n'
@@ -86,8 +98,7 @@ def run_dispatch(data, teardown_status=0, remote_status=0, duplicate=False,
             "PATH": str(fake_bin) + os.pathsep + os.environ["PATH"],
             "SCRIPT_DIR": str(script_dir),
             "REPOSITORY_ROOT": str(directory),
-            "INVENTORY_PATH": "mock-inventory",
-            "WORKER_GROUP": "mock-workers",
+            "FL_RESET_HELPER": str(fl_reset),
             "MOCK_FL_CLEANUP_STATUS": str(fl_cleanup_status),
             "MOCK_MODULE3_REMOVAL_STATUS": str(module3_removal_status),
             "MOCK_LOCAL_CLEANUP_STATUS": str(local_cleanup_status),
@@ -316,7 +327,7 @@ class RuntimeDispatchTests(unittest.TestCase):
                 if workshop == "none":
                     self.assertEqual(calls, [])
                 else:
-                    self.assertEqual(len(calls), 1)
+                    self.assertEqual(len(calls), 2)
                     self.assertTrue(
                         calls[0].startswith("FL_DATA -i mock-inventory ")
                     )
