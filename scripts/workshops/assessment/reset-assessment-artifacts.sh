@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Warn about collected assessment submissions left after a workshop reset and,
 # only on explicit confirmation, remove them.
-# Scope: <workshop>/<module>/assessment/submissions/*.ipynb (regular files).
+# Scope: <workshop>/<module>/assessment/submissions/*.ipynb and the recorded
+# answers beside them, *.ipynb.state.json (regular files).
 # Never touches exams, questions, solutions, ConfigMaps, volumes or workers.
 # Exit: 0 clean/removed, 1 error, 2 submissions remain (declined/no terminal).
 set -euo pipefail
@@ -11,7 +12,8 @@ assets="${ASSESSMENT_ASSETS_DIR:-$(cd "$here/../../.." && pwd -P)/workshop_asset
 [[ -d $assets ]] || { echo "ERROR: $assets not found; submissions not checked." >&2; exit 1; }
 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
-find -P "$assets" -mindepth 5 -maxdepth 5 -type f -name '*.ipynb' \
+find -P "$assets" -mindepth 5 -maxdepth 5 -type f \
+     \( -name '*.ipynb' -o -name '*.ipynb.state.json' \) \
      -path '*/assessment/submissions/*' -print0 | sort -z >"$tmp" \
   || { echo "ERROR: search failed; submissions not checked." >&2; exit 1; }
 mapfile -d '' -t files <"$tmp"
