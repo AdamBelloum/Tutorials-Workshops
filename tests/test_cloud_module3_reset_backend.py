@@ -1,8 +1,7 @@
 """Offline orchestration tests for the Cloud Module 3 reset backend.
 
 The runtime helper is a stub. These tests cover ordering and failure
-handling in reset-workshop.sh, not the real confirmation prompt or the
-Docker/Kubernetes cleanup.
+handling in reset-workshop.sh, not the Docker/Kubernetes cleanup.
 """
 import os
 import shutil
@@ -20,7 +19,8 @@ STUBS = {
     "common": ("scripts/lib/common.sh", ": # common.sh stub\n"),
     "runtime": (
         "scripts/workshops/cloud-computing-soa/module3-runtime.sh",
-        'cloud_module3_runtime_reset_confirmed() {\n'
+        'cloud_module3_runtime_reset() {\n'
+        '  [ "$*" = reset ] || return 97\n'
         '  if [ -e "$CLOUD_MODULE3_ENDPOINTS_PATH" ]; then\n'
         '    printf "runtime-reset endpoint_present=1\\n" >> "$MOCK_LOG"\n'
         '  else\n'
@@ -82,7 +82,7 @@ class Module3BackendOrchestrationTests(unittest.TestCase):
     def test_runtime_failure_preserves_endpoint_and_exits_3(self):
         result = run_backend(ARGS, runtime_status=1)
         self.assertEqual(result.returncode, 3, result.stderr)
-        self.assertIn("declined or failed", result.stderr)
+        self.assertIn("runtime removal failed", result.stderr)
         self.assertTrue(result.endpoint_exists)
 
     def test_missing_dependency_preserves_endpoint_and_exits_3(self):

@@ -94,15 +94,13 @@ inventory/configuration intact.
 
 Use this after the Module 3 exercise runtime has been started on participant
 VMs. It stops the workshop-specific services and removes the workshop
-artifacts. It selects resources by name or label, so run the preview first.
+artifacts. It selects resources by name or label.
 
-In the organiser menu, open **Cloud Computing SOA**, then its Module 3 menu:
+"Reset active workshop" does this when Module 3 is the active workshop. Its
+warning names the Module 3 data, and there is no second confirmation.
 
-- option `11` previews the reset and makes no changes;
-- option `12` performs the reset after you confirm.
-
-(Option `9` starts the beginner containerization runtime on the assigned VMs
-and option `10` shows its status.)
+(In the Module 3 menu, option `9` starts the beginner containerization runtime
+on the assigned VMs and option `10` shows its status.)
 
 ### What the reset removes
 
@@ -136,10 +134,7 @@ above, because they would be removed.
 - The reset refuses a runtime directory or Compose project without a matching
   Module 3 marker file. The marker is a safety guard, not proof of ownership.
 - If the reset reports a failure, state may be partly removed. Fix the reported
-  problem, run the preview again, then repeat the reset and verify the result.
-- The global workshop reset does **not** stop the Module 3 runtime. It asks you
-  to confirm that no external Module 3 runtime remains. Where a runtime exists,
-  run option `12`, verify it is gone, and only then confirm truthfully.
+  problem, then repeat the reset and verify the result.
 
 ### Validation status
 

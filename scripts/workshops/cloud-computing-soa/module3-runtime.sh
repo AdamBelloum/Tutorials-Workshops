@@ -811,20 +811,3 @@ cloud_module3_runtime_reset() {
     echo "Module 3 runtime reset preview complete; nothing was changed."
   fi
 }
-
-cloud_module3_runtime_reset_confirmed() {
-  local DIGITAFRICA_ASSUME_YES=false ASSUME_YES=false
-  declare -F confirm >/dev/null || {
-    echo "Explicit organiser confirmation is unavailable; runtime reset blocked." >&2
-    return 2
-  }
-  printf '%s\n' \
-    "This permanently deletes Module 3 runtime state:" \
-    "  - Compose containers, networks and named volumes (service data such as user and URL records), on current and previously recorded worker targets" \
-    "  - Compose-built images without a custom tag (docker compose down --rmi local)" \
-    "  - runtime directories, including generated authentication keys" \
-    "  - every module3-group-N-runtime-egress NetworkPolicy in namespace digitafrica, for any group"
-  confirm "Permanently delete this Module 3 runtime state" ||
-    return 1
-  cloud_module3_runtime_reset reset
-}

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Workshop-owned FL reset entry point.
-# Currently delegates runtime stopping only; data cleanup remains pending.
+# Currently stops the server and removes its parameters; data cleanup remains pending.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
 Usage: reset-workshop.sh --runtime-only
 
-Stop and verify the installed Flower server using the existing manager.
+Stop and verify the installed Flower server using the existing manager, and
+remove the number of rounds and clients set by the organiser.
 Preserves service definitions, application assets and dependencies.
 
 This stage does not clean generated partitions or results, delete participant
@@ -33,13 +34,13 @@ manager="$SCRIPT_DIR/manage-flower-server.sh"
   exit 2
 }
 
-printf '%s\n' 'FL reset: stopping and verifying the installed Flower runtime.'
-if "$manager" stop; then
+printf '%s\n' 'FL reset: stopping the Flower server and removing its organiser parameters.'
+if "$manager" reset; then
   printf '%s\n' \
-    'FL runtime stop verified; installed assets preserved.' \
+    'FL runtime stop verified and organiser parameters removed; installed assets preserved.' \
     'FL data cleanup and full workshop reset are NOT verified.'
 else
   status=$?
-  printf '%s\n' 'ERROR: FL runtime stop failed; cleanup remains unverified.' >&2
+  printf '%s\n' 'ERROR: FL runtime reset failed; cleanup remains unverified.' >&2
   exit "$status"
 fi

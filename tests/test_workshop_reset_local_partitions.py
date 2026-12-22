@@ -189,6 +189,21 @@ class LocalPartitionHelperTests(unittest.TestCase):
         self.assertTrue((self.group / "train.csv").exists())
         self.assertTrue((self.partitions / "partition-manifest.json").exists())
 
+    def test_nothing_to_remove_without_source_or_partitions(self):
+        # FL was never prepared on this machine: no source and no partitions.
+        import shutil
+        self.source.unlink()
+        shutil.rmtree(self.partitions)
+        for state in ("no partition folder", "empty partition folder", "no data folder"):
+            with self.subTest(state=state):
+                if state == "empty partition folder":
+                    self.partitions.mkdir()
+                elif state == "no data folder":
+                    shutil.rmtree(self.root / "data")
+                result = self.run_helper()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("nothing to remove", result.stdout)
+
     def test_symlinked_source_refused_without_partition_deletion(self):
         actual = self.root / "preserved-source.csv"
         self.source.rename(actual)

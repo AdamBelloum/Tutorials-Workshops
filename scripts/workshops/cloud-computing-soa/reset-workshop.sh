@@ -5,7 +5,7 @@ set -euo pipefail
 usage() {
   printf '%s\n' \
     'Usage: reset-workshop.sh --runtime-only --module module1|module2|module3|module4|module5' \
-    'Module 3 removes its own exercise runtime after explicit organiser confirmation.' \
+    'Module 3 removes its own exercise runtime without asking; the global reset asks first.' \
     'Module 4 refuses external cleanup until its resources and ownership are established.' \
     'Participant server/home cleanup and neutral reconciliation remain global.' \
     'Full workshop reset is not verified by this script.'
@@ -35,7 +35,7 @@ case "$3" in
     script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
     printf '%s\n' \
       'Cloud runtime reset boundary: module=module3.' \
-      'Removing the Module 3 exercise runtime after explicit organiser confirmation...'
+      'Removing the Module 3 exercise runtime...'
     module3_runtime_removal() {
       (
         set +u
@@ -44,12 +44,12 @@ case "$3" in
           load_workshop_context &&
           source "$script_dir/../../lib/common.sh" &&
           source "$script_dir/module3-runtime.sh" &&
-          cloud_module3_runtime_reset_confirmed
+          cloud_module3_runtime_reset reset
       )
     }
     module3_runtime_removal || {
       printf '%s\n' \
-        'ERROR: Module 3 runtime removal was declined or failed; cleanup remains in_progress.' >&2
+        'ERROR: Module 3 runtime removal failed; cleanup remains in_progress.' >&2
       exit 3
     }
     printf '%s\n' 'Module 3 runtime removed; cleaning the endpoint reference.'

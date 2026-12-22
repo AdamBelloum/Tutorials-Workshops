@@ -1,50 +1,66 @@
 ---
-# Internal playbook: invoke through the HPC cleanup helper.
-- name: Clean matching installation-created HPC staging files
-  hosts: "{{ hpc_cleanup_hosts }}"
+# Used by scripts/workshops/hpc/reset-workshop.sh. HPC preparation creates these
+# folders again. Participants cannot store anything in them: the first is mounted
+# read-only when a participant server starts, the second is never mounted.
+- name: Remove the HPC staging folders during workshop reset
+  hosts: "{{ hpc_reset_hosts }}"
   become: true
   gather_facts: false
   strategy: linear
   any_errors_fatal: true
   vars:
-    hpc_cleanup_execute: false
-    hpc_cleanup_engine: "{{ playbook_dir }}/../scripts/workshops/hpc/cleanup-staged-files.py"
-  tasks:
-    - name: Refuse Ansible check mode which would skip real verification
+    hpc_reset_folders:
+      - /opt/digitafrica/hpc
+      - /opt/digitafrica/hpc-runtime
+
+  # All machines pass these checks before anything is removed on any of them.
+  pre_tasks:
+    - name: Require the standard HPC staging folders
       ansible.builtin.assert:
         that:
-          - not ansible_check_mode
-          - hpc_cleanup_hosts | length > 0
-          - hpc_cleanup_jobs | length == 2
-        fail_msg: Use cleanup-staging.sh --check for a real read-only preflight.
+          - (hpc_workspace_host_path | default(hpc_reset_folders[0])) == hpc_reset_folders[0]
+          - (hpc_runtime_host_path | default(hpc_reset_folders[1])) == hpc_reset_folders[1]
+        fail_msg: The inventory moves an HPC staging folder; cleanup refused.
 
-    - name: Preflight all target hosts before any staging deletion
-      ansible.builtin.script:
-        cmd: >-
-          {{ hpc_cleanup_engine | quote }}
-          --scope {{ item.scope | quote }}
-          --manifest-base64 {{ (item.manifest | to_json | b64encode) | quote }}
-          --check
-        executable: /usr/bin/python3
-      loop: "{{ hpc_cleanup_jobs }}"
-      loop_control:
-        label: "{{ item.scope }}"
-      when: inventory_hostname in item.hosts
+    - name: Resolve the HPC staging folders without modifying them
+      ansible.builtin.command:
+        argv: [realpath, -m, --, "{{ item }}"]
+      loop: "{{ hpc_reset_folders }}"
+      register: hpc_reset_resolved
       changed_when: false
 
-    - name: Delete matching files and verify allowlisted files are absent
-      ansible.builtin.script:
-        cmd: >-
-          {{ hpc_cleanup_engine | quote }}
-          --scope {{ item.scope | quote }}
-          --manifest-base64 {{ (item.manifest | to_json | b64encode) | quote }}
-          --execute
-        executable: /usr/bin/python3
-      loop: "{{ hpc_cleanup_jobs }}"
+    - name: Inspect the HPC staging folders without following symlinks
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop: "{{ hpc_reset_folders }}"
+      register: hpc_reset_found
+
+    - name: Reject redirected paths and anything that is not a folder
+      ansible.builtin.assert:
+        that:
+          - item.0.stdout == item.0.item
+          - not item.1.stat.exists or item.1.stat.isdir
+        fail_msg: "Not an ordinary folder: {{ item.0.item }}; cleanup refused."
+      loop: "{{ hpc_reset_resolved.results | zip(hpc_reset_found.results) | list }}"
       loop_control:
-        label: "{{ item.scope }}"
-      when:
-        - hpc_cleanup_execute | bool
-        - inventory_hostname in item.hosts
-      register: hpc_cleanup_result
-      changed_when: "'removed 0 matching installed files' not in hpc_cleanup_result.stdout"
+        label: "{{ item.0.item }}"
+
+  tasks:
+    - name: Remove the HPC staging folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ hpc_reset_folders }}"
+
+    - name: Check that the HPC staging folders are absent
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: false
+      loop: "{{ hpc_reset_folders }}"
+      register: hpc_reset_after
+
+    - name: Verify the HPC cleanup
+      ansible.builtin.assert:
+        that: hpc_reset_after.results | selectattr('stat.exists') | list | length == 0
+        success_msg: The HPC staging folders are absent.

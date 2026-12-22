@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CASES = (
     ("federated-learning", "manage-flower-server.sh",
-     ["--runtime-only"], "stop"),
+     ["--runtime-only"], "reset"),
     ("big-data", "spark/teardown-runtime.sh",
      ["--runtime-only", "--module", "spark"], "--execute"),
 )

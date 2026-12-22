@@ -14,7 +14,7 @@ readonly ORGANIZER_DROPIN="/etc/systemd/system/fl-workshop-server.service.d/20-o
 usage() {
   cat <<'USAGE'
 Usage:
-  manage-flower-server.sh [status|start|stop|restart|configure|logs] [OPTIONS]
+  manage-flower-server.sh [status|start|stop|restart|configure|reset|logs] [OPTIONS]
 
 Actions:
   status                         Show service state, effective configuration, and listener.
@@ -22,6 +22,7 @@ Actions:
   stop                           Stop the active Flower server run.
   restart                        Stop any existing run and start a new one.
   configure                      Stop the server and persist the supplied parameters.
+  reset                          Stop the server and remove the supplied parameters.
   logs                           Show the latest Flower service journal entries.
 
 Options for start, restart, and configure:
@@ -54,7 +55,7 @@ require_positive_integer() {
 
 ACTION="${1:-status}"
 case "$ACTION" in
-  status|start|stop|restart|configure|logs) shift || true ;;
+  status|start|stop|restart|configure|reset|logs) shift || true ;;
   -h|--help) usage; exit 0 ;;
   *) fail "Unknown action: $ACTION" ;;
 esac
@@ -94,7 +95,7 @@ if "$USE_DEFAULTS" && [[ -n "$ROUNDS$MIN_CLIENTS" ]]; then
 fi
 
 case "$ACTION" in
-  status|stop|logs)
+  status|stop|reset|logs)
     [[ -z "$ROUNDS$MIN_CLIENTS" && "$USE_DEFAULTS" == false ]] ||
       fail "$ACTION does not accept parameter options."
     ;;
@@ -221,6 +222,19 @@ REMOTE
 )"
 }
 
+# The service then uses the defaults that Ansible installed.
+remove_parameters() {
+  run_deployment_remote "$(cat <<REMOTE
+set -euo pipefail
+rm -f -- "$ORGANIZER_DROPIN"
+folder="$(dirname -- "$ORGANIZER_DROPIN")"
+[[ ! -d "\$folder" ]] || rmdir --ignore-fail-on-non-empty -- "\$folder"
+systemctl daemon-reload
+echo 'Organiser parameters are absent; the installed service defaults apply.'
+REMOTE
+)"
+}
+
 show_status() {
   run_deployment_remote "$(cat <<'REMOTE'
 set -euo pipefail
@@ -265,6 +279,10 @@ case "$ACTION" in
     ;;
   stop)
     stop_server
+    ;;
+  reset)
+    stop_server
+    remove_parameters
     ;;
   configure)
     apply_parameters "$ROUNDS" "$MIN_CLIENTS"

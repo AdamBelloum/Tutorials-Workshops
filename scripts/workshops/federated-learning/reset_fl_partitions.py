@@ -32,15 +32,19 @@ for path in (data, source.parent, source, partitions):
     if path.is_symlink() or path.resolve() != path:
         refuse(f"symlinked or redirected path: {path}")
 
-if not source.is_file():
-    refuse(f"canonical source is missing or not a regular file: {source}")
-
-source_before = digest(source)
-
 if partitions.exists() and not partitions.is_dir():
     refuse(f"partition root is not a directory: {partitions}")
 
 artifacts = list(partitions.iterdir()) if partitions.exists() else []
+
+if not artifacts and not source.exists():
+    print("No local generated partitions and no canonical source; nothing to remove.")
+    raise SystemExit(0)
+
+if not source.is_file():
+    refuse(f"canonical source is missing or not a regular file: {source}")
+
+source_before = digest(source)
 
 # Validate every artifact before deleting anything.
 for artifact in artifacts:

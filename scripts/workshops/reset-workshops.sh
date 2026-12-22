@@ -141,6 +141,8 @@ printf '%s\n' \
   '============================================================' \
   'This reset is intended to permanently destroy ALL workshop-specific' \
   'deployments, runtimes, participant workspaces, files, datasets and results.' \
+  'For Cloud Computing SOA Module 3 this includes its containers, networks,' \
+  'locally built images, stored user and URL records, and generated keys.' \
   'Participants must copy any needed data BEFORE you continue.' \
   'Keeping accounts preserves login access ONLY, not workspace contents.' \
   'Shared Kubernetes, JupyterHub, Keycloak, networking and TLS remain.' \

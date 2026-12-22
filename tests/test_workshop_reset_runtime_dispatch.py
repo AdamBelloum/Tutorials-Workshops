@@ -66,7 +66,7 @@ def run_dispatch(data, teardown_status=0, remote_status=0, duplicate=False,
             wrapper.chmod(0o700)
 
         (directory / "cloud-computing-soa" / "module3-runtime.sh").write_text(
-            'cloud_module3_runtime_reset_confirmed() {\n'
+            'cloud_module3_runtime_reset() {\n'
             '    printf "MODULE3_REMOVAL\\n" >> "$MOCK_TEARDOWN_LOG"\n'
             '    return "$MOCK_MODULE3_REMOVAL_STATUS"\n'
             '}\n'
