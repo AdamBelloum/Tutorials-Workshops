@@ -1,99 +1,80 @@
 """Offline local FL cleanup wiring and real-helper safety tests."""
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import test_workshop_reset_runtime_dispatch as dispatch
-
-HELPER = dispatch.ROOT / (
-    "scripts/workshops/federated-learning/reset_fl_partitions.py"
-)
+ROOT = Path(__file__).resolve().parents[1]
+FL = ROOT / "scripts/workshops/federated-learning"
+HELPER = FL / "reset_fl_partitions.py"
 
 
-def context(workshop="federated-learning", module="none"):
-    data = dispatch.spark_context()
-    data.update(cleanup_workshop_type=workshop, cleanup_workshop_module=module)
-    return data
+class DataResetTests(unittest.TestCase):
+    """reset-federated-learning-workshop.sh --data-only, with fake helpers."""
 
+    def run_reset(self, worker_status=0, local_status=0):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        base = Path(temporary.name)
+        for folder in ("scripts/workshops/federated-learning",
+                       "scripts/workshops/lib", "playbooks", "bin"):
+            (base / folder).mkdir(parents=True)
+        name = "reset-federated-learning-workshop.sh"
+        script = base / "scripts/workshops/federated-learning" / name
+        shutil.copy2(FL / name, script)
+        (base / "scripts/workshops/lib/workshop-context.sh").write_text(
+            "load_workshop_context() {\n"
+            f"  WORKSHOP_CONTEXT_REPOSITORY_ROOT='{base}'\n"
+            "  DIGITAFRICA_INVENTORY=mock-inventory\n"
+            "  DIGITAFRICA_DEPLOYMENT_WORKER_GROUP=mock-workers\n"
+            "}\n")
+        (base / "playbooks/reset-fl-worker-data.yml").write_text("---\n")
+        log = base / "calls.log"
+        ansible = base / "bin/ansible-playbook"
+        ansible.write_text(
+            f'#!/bin/sh\necho "WORKERS $*" >> "{log}"\nexit {worker_status}\n')
+        ansible.chmod(0o700)
+        if local_status is not None:
+            (script.parent / HELPER.name).write_text(
+                "import sys\n"
+                f"open({str(log)!r}, 'a').write('LOCAL ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                f"sys.exit({local_status})\n")
+        result = subprocess.run(
+            ["bash", str(script), "--data-only"], capture_output=True, text=True,
+            timeout=10, env=dict(
+                os.environ, PATH=f"{base / 'bin'}{os.pathsep}{os.environ['PATH']}"))
+        calls = log.read_text().replace(str(base), "BASE").splitlines() if log.exists() else []
+        return result, calls
 
-def run_wiring(data, local_status=0, worker_status=0, spark_status=0):
-    return dispatch.run_dispatch(
-        data, fl_cleanup_status=worker_status, teardown_status=spark_status,
-        local_cleanup_status=local_status,
-    )
-
-
-class LocalCleanupWiringTests(unittest.TestCase):
-    def test_fl_runs_worker_then_local_then_workspace_boundary(self):
-        result, calls = run_wiring(context())
+    def test_workers_are_cleaned_before_the_local_partitions(self):
+        result, calls = self.run_reset()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(calls), 2)
-        self.assertTrue(calls[0].startswith("FL_DATA "))
-        self.assertTrue(calls[1].startswith("FL_LOCAL --repository-root "))
-        self.assertLess(
-            result.stdout.index("FL worker-data cleanup verified"),
-            result.stdout.index("Local FL partition cleanup verified"),
-        )
-        self.assertLess(
-            result.stdout.index("Local FL partition cleanup verified"),
-            result.stdout.index("EVENT workspace-boundary"),
-        )
+        self.assertEqual(calls, [
+            "WORKERS -i mock-inventory BASE/playbooks/reset-fl-worker-data.yml "
+            "-e fl_reset_worker_group=mock-workers",
+            "LOCAL --repository-root BASE",
+        ])
 
-    def test_local_failure_preserves_exit_status_and_blocks_workspace(self):
-        result, calls = run_wiring(context(), local_status=17)
-        self.assertEqual(result.returncode, 17)
-        self.assertEqual(len(calls), 2)
-        self.assertTrue(calls[1].startswith("FL_LOCAL "))
-        self.assertNotIn("EVENT workspace-boundary", result.stdout)
-        self.assertIn("cleanup remains in_progress", result.stderr)
-
-    def test_worker_failure_prevents_local_cleanup_and_workspace(self):
-        result, calls = run_wiring(context(), worker_status=8)
+    def test_worker_failure_prevents_local_cleanup(self):
+        result, calls = self.run_reset(worker_status=8)
         self.assertEqual(result.returncode, 8)
         self.assertEqual(len(calls), 1)
-        self.assertTrue(calls[0].startswith("FL_DATA "))
-        self.assertNotIn("EVENT workspace-boundary", result.stdout)
+        self.assertIn("cleanup remains unverified", result.stderr)
+
+    def test_local_failure_propagates(self):
+        result, calls = self.run_reset(local_status=17)
+        self.assertEqual(result.returncode, 17)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("cleanup remains unverified", result.stderr)
 
     def test_missing_local_helper_blocks_all_removal(self):
-        result, calls = run_wiring(context(), local_status=None)
+        result, calls = self.run_reset(local_status=None)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [])
         self.assertIn("Missing FL partition cleanup helper", result.stderr)
-        self.assertNotIn("EVENT workspace-boundary", result.stdout)
-
-    def test_neutral_and_non_fl_skip_local_helper(self):
-        cases = [
-            ("none", "none"), ("big-data", "spark"),
-            ("hpc", "openmp-01-basics"),
-            ("introduction-to-ai", "module1"),
-            ("cloud-computing-soa", "module1"),
-        ]
-        for workshop, module in cases:
-            with self.subTest(workshop=workshop):
-                result, calls = run_wiring(context(workshop, module), local_status=17)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertFalse(any(call.startswith("FL_LOCAL ") for call in calls))
-                self.assertIn("EVENT workspace-boundary", result.stdout)
-
-    def test_saved_fl_context_overrides_current_neutral_or_spark_selection(self):
-        for selected, module in [("none", "none"), ("big-data", "spark")]:
-            with self.subTest(selected=selected):
-                data = context()
-                data.update(workshop_type=selected, workshop_module=module)
-                result, calls = run_wiring(data)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(len(calls), 2)
-                self.assertTrue(calls[1].startswith("FL_LOCAL "))
-
-    def test_fl_reset_never_invokes_spark_cleanup(self):
-        # A failing Spark helper is irrelevant: it is never called for FL.
-        result, calls = run_wiring(context(), spark_status=23)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(calls), 2)
-        self.assertFalse(any("--module spark" in call for call in calls))
-        self.assertIn("EVENT workspace-boundary", result.stdout)
 
 
 class LocalPartitionHelperTests(unittest.TestCase):
@@ -145,7 +126,6 @@ class LocalPartitionHelperTests(unittest.TestCase):
                 self.assertEqual(app.read_text(), "preserve application")
 
     def test_absent_partition_directory_succeeds(self):
-        import shutil
         shutil.rmtree(self.partitions)
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -184,7 +164,6 @@ class LocalPartitionHelperTests(unittest.TestCase):
 
     def test_nothing_to_remove_without_source_or_partitions(self):
         # FL was never prepared on this machine: no source and no partitions.
-        import shutil
         self.source.unlink()
         shutil.rmtree(self.partitions)
         for state in ("no partition folder", "empty partition folder", "no data folder"):

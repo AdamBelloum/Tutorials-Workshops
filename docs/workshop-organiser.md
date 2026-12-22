@@ -62,7 +62,9 @@ It first asks what to do with the participant accounts:
 With either choice, it then:
 
 - stops the Flower server and the participants' JupyterHub servers;
-- cleans up the active workshop and module;
+- cleans up every workshop, not only the active one: the Federated Learning
+  data, the Spark runtime, the HPC staging folders and the Cloud Computing SOA
+  Module 3 runtime;
 - deletes the workspaces of all participants (`group_NN`), including groups
   that are no longer in the inventory; and
 - returns JupyterHub to its neutral state, with no workshop selected.
@@ -75,9 +77,13 @@ If a workspace belongs to neither a participant nor an administrator, the
 reset stops and shows it. Check who owns it, then run the reset again. No
 workshop can be activated until the reset has completed.
 
-Only the active workshop and module are cleaned up. A runtime that was started
-without publishing its workshop, or left over from another module, must be
-removed separately.
+If the cleanup of one workshop fails, the others still run. The reset then
+lists what failed and stops before deleting any workspace. Fix the problem and
+run the reset again; repeating it is safe. All worker machines must be
+reachable, with Docker running, whichever workshop was active.
+
+Prepare the HPC workshop again before you use it: every reset removes its
+staging folders.
 
 ### Remove identities and credential exports
 
@@ -96,7 +102,7 @@ Use this after the Module 3 exercise runtime has been started on participant
 VMs. It stops the workshop-specific services and removes the workshop
 artifacts. It selects resources by name or label.
 
-"Reset active workshop" does this when Module 3 is the active workshop. Its
+"Reset active workshop" always does this, whichever workshop is active. Its
 warning names the Module 3 data, and there is no second confirmation.
 
 (In the Module 3 menu, option `9` starts the beginner containerization runtime

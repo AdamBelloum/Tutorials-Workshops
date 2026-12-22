@@ -2,9 +2,11 @@
 # Reset the workshop cycle; preserve identities unless deletion is selected.
 #
 # Order:
-#   1. After organiser confirmation, stop only selected participant Jupyter servers.
-#   2. Delete only their persistent JupyterHub workspaces.
-#   3. Optionally delete inventory-derived Keycloak users and matching groups.
+#   1. After organiser confirmation, stop the Flower server and the participant
+#      Jupyter servers.
+#   2. Run the cleanup of every workshop. If one fails, stop after the others.
+#   3. Delete the participants' persistent JupyterHub workspaces.
+#   4. Optionally delete inventory-derived Keycloak users and matching groups.
 #
 # The active workshop state is restored to neutral. Administrators, service accounts,
 # and unrelated realm records are preserved.
@@ -77,6 +79,10 @@ case "$ACCOUNT_ACTION" in
 esac
 [[ -x "$COHORT_HELPER" ]] || fail "Missing executable cohort helper: $COHORT_HELPER"
 [[ -x "$FL_RESET_HELPER" ]] || fail "Missing executable FL reset helper: $FL_RESET_HELPER"
+for workshop in big-data hpc cloud-computing-soa; do
+  [[ -x "$SCRIPT_DIR/$workshop/reset-workshop.sh" ]] ||
+    fail "Missing executable workshop reset helper: $SCRIPT_DIR/$workshop/reset-workshop.sh"
+done
 [[ -x "$RECONCILIATION_HELPER" ]] || fail "Missing executable reconciliation helper: $RECONCILIATION_HELPER"
 [[ -r "$COMMON" ]] || fail "Missing common helper: $COMMON"
 if [[ "$ACCOUNT_ACTION" == delete ]]; then
@@ -141,6 +147,7 @@ printf '%s\n' \
   '============================================================' \
   'This reset is intended to permanently destroy ALL workshop-specific' \
   'deployments, runtimes, participant workspaces, files, datasets and results.' \
+  'This covers every workshop, not only the active one.' \
   'For Cloud Computing SOA Module 3 this includes its containers, networks,' \
   'locally built images, stored user and URL records, and generated keys.' \
   'Participants must copy any needed data BEFORE you continue.' \
@@ -257,111 +264,41 @@ printf '%s\n' 'Stopping the organiser-controlled Flower server before participan
 
 stop_selected_participant_servers
 
-# BEGIN SAVED-CONTEXT RUNTIME DISPATCH
-
-# Read persisted cleanup context, never the possibly neutral selection.
-if runtime_context_output="$(run_deployment_remote "$(cat <<REMOTE
-set -euo pipefail
-state="\$(k3s kubectl -n "${DIGITAFRICA_NAMESPACE}" \
-  get configmap digitafrica-workshop-state -o json)"
-
-printf '%s' "\$state" | python3 -c '
-import json, sys
-
-data = json.load(sys.stdin).get("data", {})
-if data.get("cleanup_status") != "in_progress":
-    raise SystemExit("Cleanup is not in progress; runtime dispatch refused.")
-
-workshop = data.get("cleanup_workshop_type")
-module = data.get("cleanup_workshop_module")
-supported = {
-    "none": {"none"},
-    "federated-learning": {"none"},
-    "big-data": {"spark"},
-    "hpc": {"openmp-01-basics", "mpi-01-basics"},
-    "introduction-to-ai": {"module1", "module2", "module3"},
-    "cloud-computing-soa": {
-        "module1", "module2", "module3", "module4", "module5"
-    },
-}
-if not isinstance(workshop, str) or workshop not in supported:
-    raise SystemExit("Invalid saved cleanup workshop; reset refused.")
-if not isinstance(module, str) or module not in supported[workshop]:
-    raise SystemExit("Unsupported saved cleanup module; reset refused.")
-
-print("RESET_RUNTIME_ROUTE=" + workshop + ":" + module)
-'
-REMOTE
-)" </dev/null)"; then
-  :
-else
-  runtime_context_status=$?
-  printf "%s\n" \
-    'Saved runtime cleanup context read/validation failed; cleanup remains in_progress.' >&2
-  if [[ -n "$runtime_context_output" ]]; then
-    printf "%s\n" "$runtime_context_output" >&2
+# BEGIN WORKSHOP CLEANUPS
+# Run the cleanup of every workshop, not only of the recorded one: a runtime can
+# be started without publishing its workshop, or be left by another module.
+# Each cleanup does nothing when there is nothing to remove.
+# Not listed, because they leave nothing outside the participant workspaces:
+# Introduction to AI, and Cloud Computing SOA modules 1, 2 and 5. Module 4 cannot
+# be published. The Flower server was stopped above, before the participant servers.
+failed_cleanups=()
+run_workshop_cleanup() {
+  local name="$1"
+  shift
+  printf '\n=== Cleaning up: %s ===\n' "$name"
+  if "$@" </dev/null; then
+    printf 'Cleanup finished: %s\n' "$name"
+  else
+    printf 'ERROR: Cleanup failed (status %s): %s\n' "$?" "$name" >&2
+    failed_cleanups+=("$name")
   fi
-  exit "$runtime_context_status"
+}
+
+run_workshop_cleanup 'Federated Learning' \
+  "$FL_RESET_HELPER" --data-only
+run_workshop_cleanup 'Big Data (Spark)' \
+  "$SCRIPT_DIR/big-data/reset-workshop.sh" --runtime-only --module spark
+run_workshop_cleanup 'HPC (OpenMP and MPI)' \
+  "$SCRIPT_DIR/hpc/reset-workshop.sh" --runtime-only --module openmp-01-basics
+run_workshop_cleanup 'Cloud Computing SOA Module 3' \
+  "$SCRIPT_DIR/cloud-computing-soa/reset-workshop.sh" --runtime-only --module module3
+
+if ((${#failed_cleanups[@]})); then
+  printf '\nThese workshop cleanups failed:\n' >&2
+  printf '  - %s\n' "${failed_cleanups[@]}" >&2
+  fail 'No workspace was deleted; cleanup remains in_progress. Fix the problems above, then run the reset again.'
 fi
-
-mapfile -t runtime_routes < <(
-  printf '%s\n' "$runtime_context_output" |
-    sed -n 's/^RESET_RUNTIME_ROUTE=\([a-z0-9-]*:[a-z0-9-]*\)$/\1/p'
-)
-((${#runtime_routes[@]} == 1)) ||
-  fail 'Could not uniquely determine the saved runtime cleanup route.'
-
-IFS=: read -r cleanup_workshop cleanup_module <<< "${runtime_routes[0]}"
-
-case "$cleanup_workshop" in
-  none)
-    [[ "$cleanup_module" == none ]] ||
-      fail 'Invalid neutral cleanup module.'
-    printf '%s\n' 'Saved cleanup context is neutral; selection-specific runtime dispatch skipped.'
-    ;;
-  federated-learning)
-    [[ "$cleanup_module" == none ]] ||
-      fail 'Unsupported FL cleanup module.'
-
-    # The Flower server was already stopped, before the participant servers.
-    if "$FL_RESET_HELPER" --data-only </dev/null; then
-      printf '%s\n' 'FL data reset stage returned successfully.'
-    else
-      fl_cleanup_status=$?
-      printf '%s\n' \
-        'FL data reset failed; cleanup remains in_progress.' >&2
-      exit "$fl_cleanup_status"
-    fi
-    ;;
-  big-data|hpc|introduction-to-ai|cloud-computing-soa)
-    workshop_reset="$SCRIPT_DIR/$cleanup_workshop/reset-workshop.sh"
-    [[ -x "$workshop_reset" ]] ||
-      fail "Missing executable workshop reset helper: $workshop_reset"
-
-    printf 'Dispatching saved workshop runtime cleanup: %s / %s\n' \
-      "$cleanup_workshop" "$cleanup_module"
-    # Workshop-specific cleanup is owned by the selected workshop reset helper.
-    runtime_reset_args=(--runtime-only --module "$cleanup_module")
-    if env DIGITAFRICA_NAMESPACE="${DIGITAFRICA_NAMESPACE:?Missing namespace}" \
-      "$workshop_reset" "${runtime_reset_args[@]}"; then
-      printf '%s\n' \
-        'Selected workshop runtime reset stage returned successfully.' \
-        'Full workshop cleanup remains unverified.'
-    else
-      reset_status=$?
-      printf '%s\n' \
-        'Workshop runtime reset failed; cleanup remains in_progress.' >&2
-      exit "$reset_status"
-    fi
-    ;;
-  *)
-    fail 'Unsupported saved runtime cleanup route.'
-    ;;
-esac
-
-# Spark/Big Data reset runs only for the saved big-data:spark route above.
-# Other workshops (FL, HPC, AI, SOA, neutral) never invoke Spark cleanup.
-# END SAVED-CONTEXT RUNTIME DISPATCH
+# END WORKSHOP CLEANUPS
 
 workspace_args=(delete-workspaces --yes)
 "$COHORT_HELPER" "${workspace_args[@]}"
