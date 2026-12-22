@@ -73,6 +73,28 @@
               - (spark_teardown_result.stdout | from_json).cleanup_verified == true
             fail_msg: Spark runtime cleanup was not verified.
 
+        # Every switch to Livy leaves a delivery folder and a record behind.
+        # Nothing reads them afterwards. digitafrica-spark-teardown stays: it
+        # is also the lock of this reset.
+        - name: Find the folders left by earlier switches to Livy
+          ansible.builtin.find:
+            paths: /var/lib
+            file_type: directory
+            recurse: false
+            use_regex: true
+            patterns:
+              - '^digitafrica-livy-stage-[A-Za-z0-9_-]+$'
+              - '^digitafrica-spark-livy-transition$'
+          register: spark_livy_leftovers
+
+        - name: Remove the folders left by earlier switches to Livy
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: absent
+          loop: "{{ spark_livy_leftovers.files }}"
+          loop_control:
+            label: "{{ item.path }}"
+
       always:
         - name: Remove only the temporary runner directory
           ansible.builtin.file:

@@ -10,6 +10,7 @@ usage() {
     '--execute: remove ownership-verified Spark containers and networks on worker VMs.' \
     '' \
     'Removes verified locked image references, generated runtime assets and staged Spark seed/data.' \
+    'Then removes the folders in /var/lib left by earlier switches to Livy.' \
     'Preserves participant accounts, unrelated image references and coordination locks.' \
     'Requires administrative control of Docker during execution.' \
     'After a successful --execute, also removes the managed Spark NetworkPolicies.' \
