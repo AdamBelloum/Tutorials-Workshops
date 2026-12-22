@@ -10,8 +10,8 @@ Usage: reset-federated-learning-workshop.sh --runtime-only|--data-only
 --runtime-only  Stop the Flower server and remove the number of rounds and
                 clients set by the organiser. Run this first.
 --data-only     Remove the generated FL data from the workers, then the
-                generated partitions on this machine. Participant servers must
-                be stopped.
+                generated partitions and readiness-check logs on this machine.
+                Participant servers must be stopped.
 
 Both are safe to repeat. The installed Flower service, application files,
 dependencies and data/source/train.csv are preserved.
@@ -80,14 +80,19 @@ reset_data() {
 
   printf '%s\n' 'FL reset: removing generated partitions on this machine; preserving the source data.'
   if python3 "$partitions" --repository-root "$WORKSHOP_CONTEXT_REPOSITORY_ROOT"; then
-    printf '%s\n' \
-      'Local FL partition cleanup verified.' \
-      'Full workshop reset is NOT verified by this local helper.'
+    printf '%s\n' 'Local FL partition cleanup verified.'
   else
     status=$?
     printf '%s\n' 'ERROR: Local FL partition cleanup failed; cleanup remains unverified.' >&2
     exit "$status"
   fi
+
+  # Written by check-workshop-readiness.sh, one for every check.
+  printf '%s\n' 'FL reset: removing the readiness-check logs on this machine.'
+  find "${TMPDIR:-/tmp}/" -maxdepth 1 -type f -user "$(id -u)" \
+    -name 'edge-ai-workshop-wizard-[0-9]*T[0-9]*.log' -print -delete ||
+    fail 'Could not remove the readiness-check logs; cleanup remains unverified.'
+  printf '%s\n' 'Full workshop reset is NOT verified by this local helper.'
 }
 
 case "$1" in

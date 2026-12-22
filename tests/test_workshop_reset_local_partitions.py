@@ -15,13 +15,21 @@ HELPER = FL / "reset_fl_partitions.py"
 class DataResetTests(unittest.TestCase):
     """reset-federated-learning-workshop.sh --data-only, with fake helpers."""
 
+    LOGS = ("edge-ai-workshop-wizard-20261222T224334.log",
+            "edge-ai-workshop-wizard-20261222T230203.log")
+    OTHER_FILES = ("edge-ai-workshop-wizard-notes.log", "other.log",
+                   "folder/edge-ai-workshop-wizard-20261222T224334.log")
+
     def run_reset(self, worker_status=0, local_status=0):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         base = Path(temporary.name)
         for folder in ("scripts/workshops/federated-learning",
-                       "scripts/workshops/lib", "playbooks", "bin"):
+                       "scripts/workshops/lib", "playbooks", "bin", "tmp/folder"):
             (base / folder).mkdir(parents=True)
+        self.tmp = base / "tmp"
+        for file in (self.LOGS + self.OTHER_FILES):
+            (self.tmp / file).write_text("text")
         name = "reset-federated-learning-workshop.sh"
         script = base / "scripts/workshops/federated-learning" / name
         shutil.copy2(FL / name, script)
@@ -45,7 +53,8 @@ class DataResetTests(unittest.TestCase):
         result = subprocess.run(
             ["bash", str(script), "--data-only"], capture_output=True, text=True,
             timeout=10, env=dict(
-                os.environ, PATH=f"{base / 'bin'}{os.pathsep}{os.environ['PATH']}"))
+                os.environ, TMPDIR=str(self.tmp),
+                PATH=f"{base / 'bin'}{os.pathsep}{os.environ['PATH']}"))
         calls = log.read_text().replace(str(base), "BASE").splitlines() if log.exists() else []
         return result, calls
 
@@ -57,6 +66,20 @@ class DataResetTests(unittest.TestCase):
             "-e fl_reset_worker_group=mock-workers",
             "LOCAL --repository-root BASE",
         ])
+
+    def test_only_the_readiness_logs_are_removed(self):
+        result, _ = self.run_reset()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for file in self.LOGS:
+            self.assertFalse((self.tmp / file).exists(), file)
+        for file in self.OTHER_FILES:
+            self.assertTrue((self.tmp / file).exists(), file)
+
+    def test_readiness_check_writes_the_log_name_that_the_reset_removes(self):
+        checker = (FL / "check-workshop-readiness.sh").read_text()
+        self.assertIn(
+            'LOG_FILE="${TMPDIR:-/tmp}/edge-ai-workshop-wizard-$(date +%Y%m%dT%H%M%S).log"',
+            checker)
 
     def test_worker_failure_prevents_local_cleanup(self):
         result, calls = self.run_reset(worker_status=8)
