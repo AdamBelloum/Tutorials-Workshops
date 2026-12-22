@@ -42,42 +42,53 @@ scripts/workshops/organizer-main.sh \
 
 The explicit acknowledgement is required because cohort preparation may replace participant JupyterHub workspaces.
 
-## Reset participant state
+## Reset workshop cycle
 
-The organiser provides two separate reset actions. Both preserve long-lived
-platform and administrator material.
+Choose **Reset workshop cycle** in the main menu. It offers two actions.
 
-### Full federated-learning reset
+### Reset active workshop
 
-Choose menu option `2`, or run `organizer-main.sh reset`, after a workshop
-cycle finishes or when the complete cohort must be removed.
+Use this when a workshop is finished (also: `organizer-main.sh reset`). Its
+purpose is to put the infrastructure back as it was before the workshop was
+published, so that it can be used for a different workshop.
 
-It stops the organiser-controlled Flower server and removes:
+It first asks what to do with the participant accounts:
 
-- selected participant JupyterHub servers and workspaces;
-- inventory-derived participant Keycloak users and groups; and
-- matching protected local credential exports under `secrets/workshops/`.
+- **Keep accounts, groups, passwords and credential exports** (default): the
+  same accounts are reused for the following workshop.
+- **Delete participant accounts, matching groups and credential exports**:
+  provision new ones before the next workshop.
 
-The confirmation explicitly includes deletion of stale initial credentials.
-They must not be committed to Git.
+With either choice, it then:
 
-### Participant-identity reset only
+- stops the Flower server and the participants' JupyterHub servers;
+- cleans up the active workshop and module;
+- deletes the workspaces of all participants (`group_NN`), including groups
+  that are no longer in the inventory; and
+- returns JupyterHub to its neutral state, with no workshop selected.
 
-Choose menu option `3`, or run `organizer-main.sh reset-participants`, when
-only participant identities and their credential exports must be removed.
+Participants must copy any work they want to keep before the reset.
+Administrators' workspaces are kept and listed in the output. Installed
+software and published teaching files also stay.
 
-It removes inventory-derived participant Keycloak users/groups and matching
-protected local credential exports. It does **not** stop or start Flower,
-remove JupyterHub servers or workspaces, change tutorial mode, create a new
-cohort, or alter platform infrastructure.
+If a workspace belongs to neither a participant nor an administrator, the
+reset stops and shows it. Check who owns it, then run the reset again. No
+workshop can be activated until the reset has completed.
+
+Only the active workshop and module are cleaned up. A runtime that was started
+without publishing its workshop, or left over from another module, must be
+removed separately.
+
+### Remove identities and credential exports
+
+This removes only the participants' Keycloak accounts and groups and the
+matching credential exports under `secrets/workshops/` (also:
+`organizer-main.sh reset-participants`). It preserves workspaces, servers,
+runtimes and the workshop selection.
 
 Both actions leave the Keycloak realm and administrator credentials, JupyterHub
 OIDC client material, TLS certificates/private keys, SSH keys, and deployment
 inventory/configuration intact.
-
-After a full reset, prepare a new workshop cycle before participants use the
-platform again. An identity-only reset deliberately retains existing
-FL/JupyterHub state.
 
 ## Cloud Computing SOA Module 3 runtime reset
 

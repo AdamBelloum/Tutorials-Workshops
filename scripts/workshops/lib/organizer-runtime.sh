@@ -5,6 +5,9 @@
 # loaded. The caller must therefore provide DIGITAFRICA_NAMESPACE and
 # run_deployment_remote.
 
+# shellcheck source=participant-workspaces.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/participant-workspaces.sh"
+
 workshop_runtime_fail() {
   printf '\n------ ERROR: %s ------\n\n' "$*" >&2
   return 2
@@ -12,6 +15,7 @@ workshop_runtime_fail() {
 
 check_workshop_runtime_state() {
   local remote_script
+  local workspace_script
   local state_output
 
   printf -v remote_script 'namespace=%q\n' "$DIGITAFRICA_NAMESPACE"
@@ -38,19 +42,11 @@ case "$workshop_type" in
     ;;
 esac
 
-pvc_names="$(k3s kubectl -n "$namespace" get pvc \
-  -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')"
-
-if grep -Eq '^claim-group-[0-9]+---' <<<"$pvc_names"; then
-  workspace_status=present
-else
-  workspace_status=clean
-fi
-
 printf 'workshop_type=%s\n' "$workshop_type"
-printf 'participant_workspace_status=%s\n' "$workspace_status"
 REMOTE
 )"
+  workspace_script="$(participant_workspaces_script status)" || return $?
+  remote_script+=$'\n'"$workspace_script"
 
   state_output="$(run_deployment_remote "$remote_script")" || return $?
   printf '%s\n' "$state_output"
@@ -75,6 +71,11 @@ REMOTE
 
   case "$PARTICIPANT_WORKSPACE_STATUS" in
     clean|present) ;;
+    unexpected)
+      workshop_runtime_fail \
+        'A workspace belongs to neither a participant nor an administrator (listed above). Check who owns it first.'
+      return $?
+      ;;
     *)
       workshop_runtime_fail \
         'Could not determine whether participant workspaces exist.'
@@ -115,5 +116,5 @@ ensure_workshop_activation_allowed() {
   fi
 
   workshop_runtime_fail \
-    "Cannot change the active workshop from $WORKSHOP_TYPE to $requested_type before completing workshop cleanup, even when no participant workspaces exist. Use Reset active workshop cycle → Reset active workshop and participant cohort first."
+    "Cannot change the active workshop from $WORKSHOP_TYPE to $requested_type before completing workshop cleanup, even when no participant workspaces exist. Use Reset workshop cycle → Reset active workshop first."
 }

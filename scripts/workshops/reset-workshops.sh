@@ -21,6 +21,7 @@ FL_RESET_HELPER="$SCRIPT_DIR/federated-learning/reset-federated-learning-worksho
 RECONCILIATION_HELPER="$SCRIPT_DIR/reconcile-workshop-applications.sh"
 COMMON="$REPOSITORY_ROOT/scripts/lib/common.sh"
 WORKSHOP_CONTEXT="$SCRIPT_DIR/lib/workshop-context.sh"
+PARTICIPANT_WORKSPACES="$SCRIPT_DIR/lib/participant-workspaces.sh"
 
 ACCOUNT_ACTION="keep"
 SERVER_URL=""
@@ -99,6 +100,10 @@ load_workshop_context || exit 1
 
 # shellcheck source=/dev/null
 source "$COMMON"
+[[ -r "$PARTICIPANT_WORKSPACES" ]] ||
+  fail "Missing participant workspace helper: $PARTICIPANT_WORKSPACES"
+# shellcheck source=lib/participant-workspaces.sh
+source "$PARTICIPANT_WORKSPACES"
 command -v ansible-inventory >/dev/null 2>&1 || fail 'Required command not found: ansible-inventory'
 
 deployment_worker_group >/dev/null || fail 'Could not determine the active workshop worker group.'
@@ -120,37 +125,12 @@ for index, host in enumerate(hosts, 1):
 ' "$WORKER_GROUP"
 )
 ((${#GROUP_IDS[@]} > 0)) || fail 'No participant identities were derived from the active workshop inventory.'
-GROUP_IDS_CSV="$(IFS=,; printf '%s' "${GROUP_IDS[*]}")"
 
+# Also refuses workspaces with an unexpected owner, before any workshop data is removed.
 stop_selected_participant_servers() {
-  printf '%s\n' 'Stopping selected participant Jupyter servers and waiting for termination...'
-
-  run_deployment_remote "$(cat <<REMOTE
-set -euo pipefail
-namespace="${DIGITAFRICA_NAMESPACE}"
-IFS=, read -r -a groups <<< "${GROUP_IDS_CSV}"
-
-for group_id in "\${groups[@]}"; do
-  if ! pods="\$(k3s kubectl -n "\$namespace" get pods \
-    -l "hub.jupyter.org/username=\$group_id" \
-    -o jsonpath='{range .items[*]}{.metadata.name}{"\\n"}{end}')"; then
-    printf 'Could not list participant server pods for %s.\\n' "\$group_id" >&2
-    exit 1
-  fi
-
-  if [[ -n "\$pods" ]]; then
-    mapfile -t pod_names < <(printf '%s\\n' "\$pods")
-    printf 'Stopping participant server pod(s) for %s: %s\\n' \
-      "\$group_id" "\${pod_names[*]}"
-    k3s kubectl -n "\$namespace" delete pod "\${pod_names[@]}" \
-      --wait=true --timeout=180s
-    printf 'Participant server pod(s) terminated for %s.\\n' "\$group_id"
-  else
-    printf 'No running participant server pod exists for %s.\\n' "\$group_id"
-  fi
-done
-REMOTE
-)" </dev/null
+  printf '%s\n' 'Checking user workspaces and stopping participant Jupyter servers...'
+  run_participant_workspaces stop-servers ||
+    fail 'Participant servers were not stopped; cleanup remains in_progress.'
 }
 
 printf '%s\n' \

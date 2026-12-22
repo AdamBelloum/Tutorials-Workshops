@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Activation-policy tests with mocked runtime state; no deployment access."""
+import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,56 +105,60 @@ class ActivationGuardTests(unittest.TestCase):
 
 
 
-def read_runtime_state(cleanup="", pvc="", fail_remote=False):
-    return subprocess.run(
-        [
-            "bash", "-c",
-            r"""
-            set -euo pipefail
-            source "$1"
-            DIGITAFRICA_NAMESPACE="test-workshop"
-            export MOCK_CLEANUP="$2" MOCK_PVC="$3" MOCK_FAIL="$4"
+FAKE_K3S = r"""#!/usr/bin/env bash
+if [[ "$MOCK_FAIL" == yes ]]; then
+    printf 'Mock Kubernetes failure\n' >&2
+    exit 7
+fi
+case "$*" in
+    *jsonpath=*cleanup_status*) printf '%s' "$MOCK_CLEANUP" ;;
+    *jsonpath=*workshop_type*) printf '%s' none ;;
+    *"get pvc -o json") printf '%s' "$MOCK_PVCS" ;;
+    *) printf 'Unexpected mock command: %s\n' "$*" >&2; exit 9 ;;
+esac
+"""
+FAKE_HELM = """#!/usr/bin/env bash
+printf '%s' '{"hub":{"config":{"Authenticator":{"admin_users":["admin"]}}}}'
+"""
 
-            run_deployment_remote() {
+
+def read_runtime_state(cleanup="", pvc=None, owner=None, fail_remote=False):
+    items = []
+    if pvc:
+        annotations = {"hub.jupyter.org/username": owner} if owner else {}
+        items = [{"metadata": {"name": pvc, "annotations": annotations}}]
+    with tempfile.TemporaryDirectory() as temporary:
+        for name, text in (("k3s", FAKE_K3S), ("helm", FAKE_HELM)):
+            path = Path(temporary) / name
+            path.write_text(text)
+            path.chmod(0o755)
+        environment = dict(
+            os.environ,
+            PATH=temporary + os.pathsep + os.environ["PATH"],
+            MOCK_CLEANUP=cleanup,
+            MOCK_PVCS=json.dumps({"items": items}),
+            MOCK_FAIL="yes" if fail_remote else "no",
+        )
+        return subprocess.run(
+            [
+                "bash", "-c",
+                r"""
+                set -euo pipefail
+                source "$1"
+                DIGITAFRICA_NAMESPACE="test-workshop"
                 # Execute the real generated script in an isolated shell.
-                bash -s <<SCRIPT
-set -euo pipefail
-k3s() {
-    if [[ "\$MOCK_FAIL" == yes ]]; then
-        printf 'Mock Kubernetes failure\n' >&2
-        return 7
-    fi
-    case "\$*" in
-        *jsonpath=*cleanup_status*)
-            printf '%s' "\$MOCK_CLEANUP"
-            ;;
-        *jsonpath=*workshop_type*)
-            printf '%s' none
-            ;;
-        *"get pvc"*)
-            printf '%s\n' "\$MOCK_PVC"
-            ;;
-        *)
-            printf 'Unexpected mock command: %s\n' "\$*" >&2
-            return 9
-            ;;
-    esac
-}
-$1
-SCRIPT
-            }
+                run_deployment_remote() { printf '%s' "$1" | bash; }
 
-            check_workshop_runtime_state
-            printf 'PARSED:%s:%s:%s\n' \
-                "$WORKSHOP_TYPE" \
-                "$PARTICIPANT_WORKSPACE_STATUS" \
-                "$WORKSHOP_CLEANUP_STATUS"
-            """,
-            "reader-test", str(GUARD), cleanup, pvc,
-            "yes" if fail_remote else "no",
-        ],
-        text=True, capture_output=True,
-    )
+                check_workshop_runtime_state
+                printf 'PARSED:%s:%s:%s\n' \
+                    "$WORKSHOP_TYPE" \
+                    "$PARTICIPANT_WORKSPACE_STATUS" \
+                    "$WORKSHOP_CLEANUP_STATUS"
+                """,
+                "reader-test", str(GUARD),
+            ],
+            env=environment, text=True, capture_output=True,
+        )
 
 
 class RuntimeStateReaderTests(unittest.TestCase):
@@ -171,15 +178,24 @@ class RuntimeStateReaderTests(unittest.TestCase):
 
     def test_participant_workspace_is_detected(self):
         result = read_runtime_state(
-            "in_progress", "claim-group-01---example"
+            "in_progress", "claim-group-01---example", "group_01"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PARSED:none:present:in_progress", result.stdout)
 
     def test_administrator_workspace_does_not_count_as_participant(self):
-        result = read_runtime_state("complete", "claim-admin")
+        result = read_runtime_state("complete", "claim-admin", "admin")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PARSED:none:clean:complete", result.stdout)
+
+    def test_workspace_without_known_owner_blocks_activation(self):
+        for owner in (None, "someone"):
+            with self.subTest(owner=owner):
+                result = read_runtime_state("complete", "claim-x", owner)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("claim-x", result.stdout)
+                self.assertIn("neither a participant nor", result.stderr)
+                self.assertNotIn("PARSED:", result.stdout)
 
     def test_kubernetes_failure_is_not_reported_as_neutral_success(self):
         result = read_runtime_state(fail_remote=True)
