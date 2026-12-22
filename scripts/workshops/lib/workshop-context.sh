@@ -55,4 +55,8 @@ load_workshop_context() {
   export DIGITAFRICA_INVENTORY="${WORKSHOP_INVENTORY}"
   export DIGITAFRICA_DEPLOYMENT_GROUP="${WORKSHOP_CONTROL_PLANE_GROUP}"
   export DIGITAFRICA_DEPLOYMENT_WORKER_GROUP="${WORKSHOP_WORKER_GROUP}"
+
+  # Same default as common.sh, for helpers that do not load it.
+  : "${DIGITAFRICA_NAMESPACE:=digitafrica}"
+  export DIGITAFRICA_NAMESPACE
 }
