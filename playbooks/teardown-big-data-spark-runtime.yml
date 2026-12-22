@@ -95,6 +95,21 @@
           loop_control:
             label: "{{ item.path }}"
 
+        # The teardown keeps its submission lock while it runs. Spark is gone
+        # now, so nothing uses it. rmdir leaves folders that are not empty.
+        - name: Remove the submission lock and the empty runtime folders
+          ansible.builtin.shell: |
+            set -eu
+            base=/opt/digitafrica/big-data
+            rm -fv -- "$base/runtime/spark/.direct-run.lock"
+            for folder in "$base/runtime/spark" "$base/runtime" "$base"; do
+              [ -d "$folder" ] || continue
+              rmdir --ignore-fail-on-non-empty -- "$folder"
+              [ -d "$folder" ] || echo "removed $folder"
+            done
+          register: spark_lock_removal
+          changed_when: "'removed' in spark_lock_removal.stdout"
+
       always:
         - name: Remove only the temporary runner directory
           ansible.builtin.file:

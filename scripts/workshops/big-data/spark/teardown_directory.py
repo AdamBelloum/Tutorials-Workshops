@@ -62,6 +62,7 @@ def locked_evidence_directory():
 
 
 # Keep this lock inode in place: both organiser runners use this exact file.
+# The teardown playbook removes it at the very end, when Spark is gone.
 SUBMISSION_COMPONENTS = ("opt", "digitafrica", "big-data", "runtime", "spark")
 
 

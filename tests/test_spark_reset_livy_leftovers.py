@@ -1,4 +1,4 @@
-"""The Spark reset removes only the folders left by switches to Livy."""
+"""The Spark reset removes only the leftovers of Livy switches and its own lock."""
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,7 @@ TASKS = [
     "Find the folders left by earlier switches to Livy",
     "Remove the folders left by earlier switches to Livy",
 ]
+LOCK_TASK = "Remove the submission lock and the empty runtime folders"
 
 
 def reset_tasks():
@@ -27,7 +28,7 @@ def reset_tasks():
 class LivyLeftoverTests(unittest.TestCase):
     def test_removal_comes_after_verified_cleanup(self):
         names = [task["name"] for task in reset_tasks()]
-        self.assertEqual(names[-3:], [VERIFIED, *TASKS])
+        self.assertEqual(names[-4:], [VERIFIED, *TASKS, LOCK_TASK])
 
     @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible is required")
     def test_only_livy_folders_are_removed(self):
@@ -68,6 +69,44 @@ class LivyLeftoverTests(unittest.TestCase):
                     sorted(path.name for path in lib.iterdir()),
                     sorted(keep + ["digitafrica-livy-stage-link"]))
                 self.assertTrue((lib / "docker/inner/file").exists())
+
+
+class SubmissionLockTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.base = self.root / "big-data"
+        self.spark = self.base / "runtime/spark"
+
+    def run_script(self):
+        task = next(task for task in reset_tasks() if task["name"] == LOCK_TASK)
+        script = task["ansible.builtin.shell"]
+        self.assertEqual(script.count("/opt/digitafrica/big-data"), 1)
+        script = script.replace("/opt/digitafrica/big-data", str(self.base))
+        result = subprocess.run(
+            ["sh", "-c", script], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_lock_and_empty_folders_are_removed(self):
+        self.spark.mkdir(parents=True)
+        (self.spark / ".direct-run.lock").touch()
+        self.assertIn("removed", self.run_script())
+        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertEqual(self.run_script(), "")  # Nothing left: no change.
+
+    def test_folders_with_other_content_stay(self):
+        for name in ("runtime/spark/other", "runtime/other", "other"):
+            with self.subTest(name=name):
+                self.spark.mkdir(parents=True)
+                (self.spark / ".direct-run.lock").touch()
+                (self.base / name).write_text("x")
+                self.run_script()
+                self.assertEqual(
+                    [path for path in self.base.rglob("*") if path.is_file()],
+                    [self.base / name])
+                shutil.rmtree(self.base)
 
 
 if __name__ == "__main__":
