@@ -125,6 +125,8 @@ class PlaybookTests(unittest.TestCase):
             self.assertIn(expected, result.stdout)
             self.assertFalse(any(folder.exists() for folder in self.folders))
             self.assertTrue((self.other / "inner/file").exists())
+            # The checks do not print the full results of earlier tasks.
+            self.assertNotIn("invocation", result.stdout)
 
     def test_symlink_is_refused(self):
         shutil.rmtree(self.folders[1])

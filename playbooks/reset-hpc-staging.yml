@@ -42,6 +42,7 @@
           - item.0.stdout == item.0.item
           - not item.1.stat.exists or item.1.stat.isdir
         fail_msg: "Not an ordinary folder: {{ item.0.item }}; cleanup refused."
+        quiet: true
       loop: "{{ hpc_reset_resolved.results | zip(hpc_reset_found.results) | list }}"
       loop_control:
         label: "{{ item.0.item }}"
