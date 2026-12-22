@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # Record what exists on the organiser machine, the control plane and the
-# workers, or compare two records. Read-only: it changes nothing.
+# workers, or compare a record with state_S0. Read-only: it changes nothing.
 #
-# Record before publishing a workshop and after Reset active workshop; the
-# comparison shows what the reset left behind.
+# state_S0 is the state before any workshop is published. A record made after
+# Reset active workshop should show no differences with it.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
 Usage:
-  record-state.sh FILE                    Record the current state in a new FILE
-  record-state.sh --compare BEFORE AFTER  Show what was removed (-) and added (+)
+  record-state.sh FILE                     Record the current state in a new FILE
+  record-state.sh --state-s0 RECORD FILE   Make state_S0 from a record
+  record-state.sh --compare BEFORE AFTER   Show what was removed (-) and added (+)
 
 A record is written only when every machine could be read completely.
+state_S0 keeps the server and one worker, so it stays valid when the number of
+workers changes. It can be made only when all recorded workers are in the same
+state. The comparison checks every worker against that one worker.
 A changed file appears twice: once removed, once added.
 Not recorded: Keycloak accounts (use "Show participant-account status" in the
 organiser menu) and container images held by k3s.
@@ -28,32 +32,28 @@ if [[ $# -eq 1 && ( "$1" == --help || "$1" == -h ) ]]; then
   exit 0
 fi
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPOSITORY_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+recorder="$SCRIPT_DIR/lib/record_state.py"
+comparer="$SCRIPT_DIR/lib/compare_state.py"
+umask 077
+
 if [[ "${1:-}" == --compare ]]; then
   [[ $# -eq 3 ]] || { usage >&2; exit 2; }
-  for file in "$2" "$3"; do
-    [[ -r "$file" && "$(head -n 1 -- "$file")" == '# Recorded state' ]] ||
-      fail "Not a recorded state: $file"
-  done
-  before="$(grep -v '^#' -- "$2" | LC_ALL=C sort)" || fail "Empty record: $2"
-  after="$(grep -v '^#' -- "$3" | LC_ALL=C sort)" || fail "Empty record: $3"
-  removed="$(LC_ALL=C comm -23 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
-  added="$(LC_ALL=C comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
-  if [[ -z "$removed$added" ]]; then
-    printf 'No differences.\n'
-    exit 0
-  fi
-  [[ -z "$removed" ]] || sed 's/^/- /' <<<"$removed"
-  [[ -z "$added" ]] || sed 's/^/+ /' <<<"$added"
-  exit 1
+  exec python3 "$comparer" compare "$2" "$3"
+fi
+if [[ "${1:-}" == --state-s0 ]]; then
+  [[ $# -eq 3 ]] || { usage >&2; exit 2; }
+  [[ ! -e "$3" ]] || fail "File already exists: $3"
+  state="$(python3 "$comparer" state-s0 "$2")" || exit 2
+  printf '%s\n' "$state" >"$3"
+  printf 'Wrote state_S0 (server and one worker) to %s\n' "$3"
+  exit 0
 fi
 
 [[ $# -eq 1 && "$1" != -* ]] || { usage >&2; exit 2; }
 output="$1"
 [[ ! -e "$output" ]] || fail "File already exists: $output"
-
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-REPOSITORY_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
-recorder="$SCRIPT_DIR/lib/record_state.py"
 
 # shellcheck source=lib/workshop-context.sh
 source "$SCRIPT_DIR/lib/workshop-context.sh"
@@ -73,7 +73,6 @@ for role, group in zip(("control-plane", "worker"), sys.argv[1:]):
 ' "$DIGITAFRICA_DEPLOYMENT_GROUP" "$DIGITAFRICA_DEPLOYMENT_WORKER_GROUP")" ||
   fail "Could not read the hosts from $DIGITAFRICA_INVENTORY"
 
-umask 077
 temporary="$(mktemp "$output.XXXXXX")" || fail "Cannot write next to $output"
 trap 'rm -f -- "$temporary"' EXIT
 
@@ -100,10 +99,12 @@ record_host() {
 } >"$temporary"
 
 printf 'Recording organiser machine...\n'
+printf '# Machine: organiser organiser\n' >>"$temporary"
 python3 "$recorder" organiser organiser "$REPOSITORY_ROOT" >>"$temporary" ||
   fail 'The organiser machine could not be recorded; no record was written.'
 while read -r role host; do
   printf 'Recording %s (%s)...\n' "$host" "$role"
+  printf '# Machine: %s %s\n' "$role" "$host" >>"$temporary"
   record_host "$role" "$host" >>"$temporary" ||
     fail "$host could not be recorded; no record was written."
 done <<<"$hosts"

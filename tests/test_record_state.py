@@ -62,6 +62,14 @@ class FileTests(unittest.TestCase):
                 list(recorder.files(str(self.root)))
 
 
+class NameTests(unittest.TestCase):
+    def test_only_workshop_names_match(self):
+        for name in ("spark-work", "digitafrica-x.1", "m3-beginner.1q", "fl-workshop"):
+            self.assertTrue(recorder.WORKSHOP_NAME.search(name), name)
+        for name in ("pyright-1-KJDcJw0vfHpc", "brane-worker", "config", "sparkling"):
+            self.assertFalse(recorder.WORKSHOP_NAME.search(name), name)
+
+
 class KubernetesTests(unittest.TestCase):
     ROWS = [
         "Pod digitafrica hub-1 ReplicaSet <none> <none>",
@@ -133,6 +141,7 @@ class ScriptTests(unittest.TestCase):
         for name in (
             "scripts/workshops/record-state.sh", "scripts/lib/common.sh",
             "scripts/workshops/lib/record_state.py",
+            "scripts/workshops/lib/compare_state.py",
             "scripts/workshops/lib/workshop-context.sh",
         ):
             target = self.repo / name
@@ -217,17 +226,109 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(self.run_script(self.output).returncode, 2)
         self.assertEqual(self.output.read_text(), "keep")
 
-    def test_compare(self):
-        before, after = self.root / "a", self.root / "b"
-        before.write_text("# Recorded state\n# Date: 1\nx | one\nx | two\n")
-        after.write_text("# Recorded state\n# Date: 2\nx | two\nx | three\n")
-        same = self.run_script("--compare", before, before)
-        self.assertEqual((same.returncode, same.stdout), (0, "No differences.\n"))
-        changed = self.run_script("--compare", before, after)
-        self.assertEqual(changed.returncode, 1)
-        self.assertEqual(changed.stdout, "- x | one\n+ x | three\n")
-        after.write_text("not a record\n")
-        self.assertEqual(self.run_script("--compare", before, after).returncode, 2)
+    def record(self, name, server=(), workers=((),), organiser=()):
+        """Write a record; every machine also has one ordinary item."""
+        lines = ["# Recorded state", "# Machine: organiser organiser",
+                 "organiser | data"]
+        lines += [f"organiser | {item}" for item in organiser]
+        lines += ["# Machine: control-plane server", "server | hub"]
+        lines += [f"server | {item}" for item in server]
+        for number, items in enumerate(workers, 1):
+            host = f"tier2-worker-{number}"
+            lines += [f"# Machine: worker {host}", f"{host} | docker installed"]
+            lines += [f"{host} | {item}" for item in items]
+            lines.insert(5, f"server | kubernetes Node -/{host}")
+        path = self.root / name
+        path.write_text("\n".join(lines) + "\n")
+        return path
+
+    def state_s0(self, record):
+        target = self.root / "state_S0.txt"
+        result = self.run_script("--state-s0", record, target)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return target
+
+    def test_state_s0_keeps_one_worker(self):
+        state = self.state_s0(self.record("r", workers=((), ())))
+        text = state.read_text()
+        self.assertEqual(text.count("| docker installed"), 1)
+        self.assertNotIn("tier2-worker", text)
+        self.assertIn("# Workers: 2", text)
+
+    def test_state_s0_stays_valid_for_other_numbers_of_workers(self):
+        state = self.state_s0(self.record("r", workers=((), ())))
+        for count in (1, 2, 12):
+            with self.subTest(count=count):
+                after = self.record("after", workers=((),) * count)
+                result = self.run_script("--compare", state, after)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stdout.count("no differences"), count + 2)
+
+    def test_leftovers_are_shown_for_the_machine_that_has_them(self):
+        state = self.state_s0(self.record("r", server=["job"], workers=((), ())))
+        after = self.record(
+            "after", server=["claim-group-03"],
+            workers=((), ("docker-container m3-group_02",), ()),
+        )
+        result = self.run_script("--compare", state, after)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(
+            "server: 2 difference(s)\n  - job\n  + claim-group-03\n"
+            "tier2-worker-1: no differences\n"
+            "tier2-worker-2: 1 difference(s)\n  + docker-container m3-group_02\n"
+            "tier2-worker-3: no differences\n",
+            result.stdout,
+        )
+        self.assertIn("Note: 2 worker(s) before, 3 after", result.stdout)
+
+    def test_different_workers_cannot_become_state_s0(self):
+        record = self.record("r", workers=((), ("docker-image spark",)))
+        target = self.root / "state_S0.txt"
+        for arguments in (("--state-s0", record, target), ("--compare", record, record)):
+            with self.subTest(action=arguments[0]):
+                result = self.run_script(*arguments)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("+ docker-image spark", result.stderr)
+        self.assertFalse(target.exists())
+
+    def test_volume_data_may_be_on_any_worker(self):
+        platform = "volume-data digitafrica/hub-db-dir"
+        state = self.state_s0(self.record("r", workers=((platform,), ())))
+        moved = self.record("moved", workers=((), (platform,)))
+        self.assertEqual(self.run_script("--compare", state, moved).returncode, 0)
+        left = "volume-data digitafrica/claim-group-01---a"
+        after = self.record("after", workers=((platform,), (left,)))
+        result = self.run_script("--compare", state, after)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("+ " + left, result.stdout)
+
+    def test_group_number_of_the_worker_is_not_a_difference(self):
+        record = self.record(
+            "r", workers=(("folder /x/group_01",), ("folder /x/group_02",))
+        )
+        self.assertIn("folder /x/group_NN", self.state_s0(record).read_text())
+
+    def test_the_word_worker_in_a_name_is_not_a_difference(self):
+        record = self.record(
+            "r", server=["file /x/worker/app.py 1"],
+            workers=(("file /x/worker.env 1",), ("file /x/worker.env 1",)),
+        )
+        result = self.run_script("--compare", self.state_s0(record), record)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_incomplete_or_foreign_files_are_errors(self):
+        good = self.record("r")
+        bad = self.root / "bad"
+        for text in ("", "text\n", "# Recorded state\n",
+                     "# Recorded state\nserver | hub\n"):
+            bad.write_text(text)
+            with self.subTest(text=text):
+                self.assertEqual(self.run_script("--compare", good, bad).returncode, 2)
+
+    def test_real_record_can_become_state_s0(self):
+        self.assertEqual(self.run_script(self.output).returncode, 0)
+        self.assertIn("WORKER | docker not installed",
+                      self.state_s0(self.output).read_text())
 
 
 if __name__ == "__main__":

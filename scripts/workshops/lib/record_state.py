@@ -13,6 +13,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -33,8 +34,12 @@ FOLDERS = ["/opt/digitafrica", "/home/adam/fl-workshop"]
 FOLDER_PATTERNS = [
     "/var/lib/digitafrica*", "/etc/systemd/system/fl-workshop*",
 ]
-TOP_LEVEL = ["/opt/*", "/srv/*", "/home/*/*"]
-TEMPORARY = ("digitafrica", "workshop", "spark", "livy", "module3", "hpc")
+TOP_LEVEL = ["/opt/*", "/srv/*"]
+# Home and temporary folders also hold personal files: list only names that
+# point to a workshop.
+WORKSHOP_NAME = re.compile(
+    r"(?<![A-Za-z])(digitafrica|workshop|spark|livy|module3|m3|hpc)(?![A-Za-z])"
+)
 STORAGE = "/var/lib/rancher/k3s/storage"
 SERVICES = ["*workshop*", "*digitafrica*", "*flower*", "*spark*", "*livy*"]
 # Installed software: record that it exists, not its thousands of files.
@@ -112,7 +117,7 @@ def describe(path, names_only):
 def temporary_files():
     for folder in ("/tmp", "/var/tmp"):
         for name in os.listdir(folder):
-            if any(word in name.lower() for word in TEMPORARY):
+            if WORKSHOP_NAME.search(name):
                 yield f"temporary {folder}/{name}"
 
 
@@ -125,6 +130,9 @@ def machine(extra_folders):
     for pattern in TOP_LEVEL:
         for path in glob.glob(pattern):
             yield f"top-level {path}"
+    for path in glob.glob("/home/*/*"):
+        if WORKSHOP_NAME.search(os.path.basename(path)):
+            yield f"home {path}"
     yield from temporary_files()
     if os.path.isdir(STORAGE):
         for name in os.listdir(STORAGE):
@@ -135,7 +143,8 @@ def machine(extra_folders):
         "--no-pager", *SERVICES,
     ):
         fields = line.split()
-        if fields:
+        # Mounts of running pods have a new name for every pod.
+        if fields and not fields[0].endswith(".mount"):
             yield f"service {fields[0]} {fields[2]}"
     yield from docker()
 
