@@ -44,7 +44,7 @@ Choose one list:
   [module 2](#cloud-computing-soa-module-2-microservices-and-jwt),
   [module 3](#cloud-computing-soa-module-3-containerization)
 - [Big Data: Spark](#big-data-spark)
-- HPC: [OpenMP](#hpc-openmp), [MPI](#hpc-mpi)
+- [HPC](#hpc-openmp-and-mpi)
 
 Not available yet: Cloud Computing SOA modules 4 and 5, and the Advanced levels
 of Introduction to AI module 1, Spark and HPC.
@@ -181,27 +181,16 @@ direct Spark exercises and no job is running. Then choose **3** Select
 workshops > **4** Big Data > **1** Spark Beginner > **2** Step 2 > **4** Switch
 all worker nodes to local Livy, and answer `y`. This can take many minutes.
 
-### HPC: OpenMP
+### HPC: OpenMP and MPI
 
+One workshop: participants always receive both the OpenMP and the MPI files.
 Only the Beginner level is available.
 
 1. **Accounts:** do [Part A](#part-a-participant-accounts).
 2. Main menu: **3** Select workshops, then **5** HPC.
-3. **1** OpenMP Beginner.
-4. **3** Publish Beginner workshop; answer `y`. This also prepares the teaching files, so you can skip item 1.
-5. Check that you see "HPC OpenMP basics publication completed".
-6. Do [Part C](#part-c-test-and-hand-out-the-passwords). Participants find the files in the folder `HPC`.
-
-### HPC: MPI
-
-Only the Beginner level is available.
-
-1. **Accounts:** do [Part A](#part-a-participant-accounts).
-2. Main menu: **3** Select workshops, then **5** HPC.
-3. **3** MPI Beginner.
-4. **3** Publish Beginner workshop; answer `y`. This also prepares the teaching files, so you can skip item 1.
-5. Check that you see "HPC MPI basics publication completed".
-6. Do [Part C](#part-c-test-and-hand-out-the-passwords). Participants find the files in the folder `HPC`.
+3. **3** Publish Beginner workshop; answer `y`. This also prepares the teaching files, so you can skip item 1.
+4. Check that you see "HPC publication (OpenMP and MPI) completed".
+5. Do [Part C](#part-c-test-and-hand-out-the-passwords). The first start of a participant's server installs the compilers and can take up to 15 minutes. Participants find the files in the folders `HPC/OpenMP` and `HPC/MPI`.
 
 ## Part C: test and hand out the passwords
 

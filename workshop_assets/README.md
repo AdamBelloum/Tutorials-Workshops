@@ -56,7 +56,7 @@ Rules:
 | | Module 4 – OpenStack | – | – | – | – | Not implemented; listed as TODO in the organiser menu |
 | | Module 5 – OpenFaaS | ✓ | – | – | – | Offline rehearsal only; live readiness not validated, publication blocked |
 | Big Data | Spark | ✓ | – | planned | planned | Beginner pilot; advanced and solutions reserved for a future sprint |
-| HPC | OpenMP basics | ✓ | – | – | – | Beginner only, no solution release; toolchain not yet version-locked |
+| HPC | OpenMP and MPI | ✓ | – | – | – | Beginner only, no solution release; toolchain not yet version-locked |
 
 Solutions are released only after the workshop, and only for the tracks in
 which participants write the code themselves: advanced, and in Cloud Computing

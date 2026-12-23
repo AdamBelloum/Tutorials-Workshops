@@ -89,7 +89,7 @@ Actions:
   spark-release-solutions
                           Reserved for future advanced Spark solutions; currently unavailable.
   hpc-prepare             Stage HPC teaching assets only; no activation or runtime installation.
-  hpc-openmp-publish      Publish HPC OpenMP basics beginner workspace and reconcile JupyterHub.
+  hpc-publish             Publish HPC beginner workspace (OpenMP and MPI) and reconcile JupyterHub.
   hpc-status             Show workshop selection; not HPC execution readiness.
   reconcile-applications  Reconcile added or updated workshop applications and JupyterHub.
   fl-prepare              Prepare the selected Federated Learning workshop mode and start Flower.
@@ -123,9 +123,9 @@ Spark mode selection: BIG_DATA_SPARK_MODE=beginner|advanced.
 Advanced Spark publication and solution release are currently unavailable.
 Spark publication does not start its runtime or prove participant execution readiness.
 
-HPC currently supports OpenMP basics in beginner mode only; no solution release.
+HPC (OpenMP and MPI) currently supports beginner mode only; no solution release.
 HPC runtime preparation occurs during participant pod startup.
-HPC publication does not prove asset delivery, runtime installation or OpenMP execution.
+HPC publication does not prove asset delivery, runtime installation, OpenMP or MPI execution.
 
 Federated Learning preparation is independent from Introduction to AI.
 After pulling or adding a workshop or module, run reconcile-applications before publishing it.
@@ -364,7 +364,7 @@ while (($#)); do
       ADMIN_CLIENT_SECRET_FILE="${2:-}"
       shift 2
       ;;
-    menu|initialise-identities|issue-credentials|status|module1-publish|module1-check|module2-publish|module2-check|module2-release-solutions|module3-publish|module3-check|module3-release-solutions|cloud-module1-publish|cloud-module1-check|cloud-module1-release-solutions|cloud-module2-publish|cloud-module2-check|cloud-module2-release-solutions|cloud-module3-check|cloud-module3-status|cloud-module3-readiness|cloud-module3-deployment-status|cloud-module3-publish|cloud-module3-release-solutions|cloud-module5-check|cloud-module5-status|cloud-module5-publish|spark-prepare|spark-publish|spark-status|spark-release-solutions|hpc-prepare|hpc-openmp-publish|hpc-status|reconcile-applications|fl-prepare|reset|reset-participants|release-solutions|flower|assessment)
+    menu|initialise-identities|issue-credentials|status|module1-publish|module1-check|module2-publish|module2-check|module2-release-solutions|module3-publish|module3-check|module3-release-solutions|cloud-module1-publish|cloud-module1-check|cloud-module1-release-solutions|cloud-module2-publish|cloud-module2-check|cloud-module2-release-solutions|cloud-module3-check|cloud-module3-status|cloud-module3-readiness|cloud-module3-deployment-status|cloud-module3-publish|cloud-module3-release-solutions|cloud-module5-check|cloud-module5-status|cloud-module5-publish|spark-prepare|spark-publish|spark-status|spark-release-solutions|hpc-prepare|hpc-publish|hpc-status|reconcile-applications|fl-prepare|reset|reset-participants|release-solutions|flower|assessment)
       [[ "$ACTION" == menu ]] || fail 'Specify one action only.'
       ACTION="$1"
       shift
@@ -670,9 +670,9 @@ case "$ACTION" in
   spark-publish) big_data_spark_activate ;;
   spark-status) big_data_spark_show_status ;;
   spark-release-solutions) big_data_spark_release_solutions ;;
-  hpc-prepare) hpc_openmp_prepare_workspace ;;
-  hpc-openmp-publish) hpc_openmp_publish ;;
-  hpc-status) hpc_openmp_show_status ;;
+  hpc-prepare) hpc_prepare_workspace ;;
+  hpc-publish) hpc_publish ;;
+  hpc-status) hpc_show_status ;;
   reconcile-applications) run_application_reconciliation ;;
   fl-prepare) run_fl_prepare ;;
   reset) run_reset ;;
