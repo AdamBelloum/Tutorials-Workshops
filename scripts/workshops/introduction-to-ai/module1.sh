@@ -12,6 +12,7 @@ COMMON_HELPER="$SCRIPT_DIR/../../lib/common.sh"
 CONFIGMAP_NAME="digitafrica-introduction-to-ai-module1"
 NOTEBOOK_NAME="01_symbolic_ai_tutorial.ipynb"
 REMOTE_STAGE_PATH="/tmp/digitafrica-introduction-to-ai-module1.ipynb"
+MODULE1_SOURCE_FILE="$(cd -- "$SCRIPT_DIR/../../.." && pwd)/workshop_assets/introduction-to-ai/module1-symbolic-ai/$NOTEBOOK_NAME"
 
 usage() {
   cat <<'USAGE'
@@ -35,9 +36,8 @@ Identity options for publish-and-activate:
   --admin-realm NAME
   --admin-client-id ID --admin-client-secret-file FILE
 
-The source file and immutable source Git revision must be defined in the active
-workshop-release.env as INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE and
-INTRODUCTION_TO_AI_MODULE1_SOURCE_REF.
+The notebook is taken from workshop_assets/introduction-to-ai/ in this
+repository clone.
 
 Publishing affects subsequently spawned participant servers only. It never
 changes an existing participant notebook, participant identity, FL workspace,
@@ -47,6 +47,7 @@ USAGE
 
 ACTION=""
 ASSUME_YES=false
+MODULE1_PUBLISHED=false
 
 SERVER_URL="${KEYCLOAK_SERVER_URL:-}"
 REALM="${KEYCLOAK_REALM:-digitafrica}"
@@ -191,32 +192,11 @@ REMOTE
 }
 
 require_module1_source() {
-  : "${INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE:?Workshop release record must define INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE.}"
-  : "${INTRODUCTION_TO_AI_MODULE1_SOURCE_REF:?Workshop release record must define INTRODUCTION_TO_AI_MODULE1_SOURCE_REF.}"
-
-  # The notebook moved from the Ansible role to workshop_assets/. Accept release
-  # records that still name the old location inside the same repository clone.
-  local legacy_path="roles/k8s_apps/files/notebooks/introduction-to-ai/$NOTEBOOK_NAME"
-  local current_path="workshop_assets/introduction-to-ai/module1-symbolic-ai/$NOTEBOOK_NAME"
-  local clone_root="${INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE%"$legacy_path"}"
-  if [[ ! -f "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE" &&
-        "$clone_root" != "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE" &&
-        -f "$clone_root$current_path" ]]; then
-    warn "INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE names the old notebook location; using ${clone_root}${current_path}. Update workshop-release.env."
-    INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE="$clone_root$current_path"
-  fi
-
-  [[ -f "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE" ]] ||
-    die "Module 1 source notebook is not readable: $INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE"
-
-  [[ "$(basename -- "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE")" == "$NOTEBOOK_NAME" ]] ||
-    die "Module 1 source file must be named $NOTEBOOK_NAME"
-
-  [[ "$INTRODUCTION_TO_AI_MODULE1_SOURCE_REF" =~ ^[0-9A-Fa-f]{7,64}$ ]] ||
-    die 'INTRODUCTION_TO_AI_MODULE1_SOURCE_REF must be an immutable source Git commit SHA.'
+  [[ -f "$MODULE1_SOURCE_FILE" ]] ||
+    die "Module 1 source notebook is not readable: $MODULE1_SOURCE_FILE"
 
   require_command python3
-  python3 - "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE" <<'PYTHON_VALIDATE'
+  python3 - "$MODULE1_SOURCE_FILE" <<'PYTHON_VALIDATE'
 import json
 import sys
 from pathlib import Path
@@ -280,12 +260,11 @@ publish_module1() {
   require_ansible_environment
 
   source_sha256="$(
-    sha256sum "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE" | awk '{print $1}'
+    sha256sum "$MODULE1_SOURCE_FILE" | awk '{print $1}'
   )"
 
   print_heading "Publish Introduction to AI — Module 1"
-  printf 'Source notebook : %s\n' "$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE"
-  printf 'Source commit   : %s\n' "$INTRODUCTION_TO_AI_MODULE1_SOURCE_REF"
+  printf 'Source notebook : %s\n' "$MODULE1_SOURCE_FILE"
   printf 'SHA-256         : %s\n' "$source_sha256"
   printf 'ConfigMap       : %s\n' "$CONFIGMAP_NAME"
   printf '%s\n' \
@@ -297,7 +276,7 @@ publish_module1() {
     return 0
   fi
 
-  copy_arguments="src='$INTRODUCTION_TO_AI_MODULE1_SOURCE_FILE' dest='$REMOTE_STAGE_PATH' owner=root group=root mode=0600"
+  copy_arguments="src='$MODULE1_SOURCE_FILE' dest='$REMOTE_STAGE_PATH' owner=root group=root mode=0600"
   ANSIBLE_STDOUT_CALLBACK=default ansible \
     -i "$DIGITAFRICA_INVENTORY" \
     "$DIGITAFRICA_DEPLOYMENT_GROUP" \
@@ -324,6 +303,7 @@ REMOTE_PUBLISH
 )"
 
   run_deployment_remote "$remote_script"
+  MODULE1_PUBLISHED=true
   show_status
 }
 
@@ -331,6 +311,10 @@ publish_and_activate_module1() {
   require_complete_participant_cohort
   ensure_workshop_activation_allowed introduction-to-ai
   publish_module1
+  if ! "$MODULE1_PUBLISHED"; then
+    log 'Module 1 was not activated; the workshop state is unchanged.'
+    return 0
+  fi
   set_module1_workshop_state
 }
 
