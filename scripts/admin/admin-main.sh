@@ -91,7 +91,7 @@ resume_managed_oidc_deployment() {
 }
 
 clean_vms_for_fresh_deployment() {
-  local tier inventory confirmation
+  local tier inventory targets status=0
 
   require_executable "${CLEAN_VMS}"
 
@@ -103,6 +103,8 @@ clean_vms_for_fresh_deployment() {
   inventory="${REPO_ROOT}/inventories/workshop/${tier}/hosts.ini"
   [[ -f "${inventory}" ]] || die \
     "No local ${tier} inventory exists: ${inventory}. Configure the tier first."
+
+  targets="${tier}_server:${tier}_agents"
 
   cat <<EOF
 
@@ -116,16 +118,15 @@ A mandatory dry run will be performed before destructive cleanup.
 EOF
 
   info "Running cleanup dry run for ${tier}: ${inventory}"
-  "${CLEAN_VMS}" --inventory "${inventory}" --purge-runtime --dry-run
+  "${CLEAN_VMS}" --inventory "${inventory}" --limit "${targets}" --purge-runtime --dry-run
 
-  printf '\nType PURGE-VM-RUNTIME to remove the selected VM runtime state: '
-  read -r confirmation
-  if [[ "${confirmation}" != 'PURGE-VM-RUNTIME' ]]; then
+  printf '\nDry run finished. The cleanup itself asks for your confirmation.\n\n'
+  "${CLEAN_VMS}" --inventory "${inventory}" --limit "${targets}" --purge-runtime || status=$?
+  if [[ "${status}" -eq 3 ]]; then
     info 'VM cleanup was not confirmed; no destructive action was performed.'
     return 0
   fi
-
-  "${CLEAN_VMS}" --inventory "${inventory}" --purge-runtime --yes
+  [[ "${status}" -eq 0 ]] || die 'VM cleanup failed; see the messages above.'
   info "VM cleanup completed for ${tier}. Run deployment configuration before redeploying."
 }
 

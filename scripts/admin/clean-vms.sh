@@ -4,9 +4,12 @@ set -Eeuo pipefail
 SELF="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/$(basename -- "${BASH_SOURCE[0]}")"
 die(){ printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 usage(){ cat <<'EOF'
-Usage: clean-vms.sh --inventory <hosts.ini> [--limit <pattern>] [--dry-run] [--yes] [--purge-runtime]
+Usage: clean-vms.sh --inventory <hosts.ini> --limit <hosts or groups> [--dry-run] [--purge-runtime]
+Lists the selected machines and asks for a typed confirmation before removing anything.
+--dry-run shows what would be removed and needs no confirmation.
 --purge-runtime removes all Docker state and both k3s server and k3s agent state.
 Use it only on dedicated disposable VMs.
+Exit status: 3 when the cleanup was not confirmed.
 EOF
 }
 remote_cleanup(){
@@ -68,12 +71,43 @@ remote_cleanup(){
   rm -f -- "$before" "$after"; printf '%s\n' 'Cleanup complete; SSH authorised_keys were preserved.'
 }
 if [[ "${1:-}" == --remote-cleanup ]]; then shift; remote_cleanup "${1:?}" "${2:?}"; exit 0; fi
-inventory=""; limit=all; dry=false; purge=false; yes=false
+inventory=""; limit=""; dry=false; purge=false
 while [[ $# -gt 0 ]]; do case "$1" in
-  -i|--inventory) inventory="${2:?}"; shift 2;; -l|--limit) limit="${2:?}"; shift 2;; --dry-run) dry=true; shift;; --purge-runtime) purge=true; shift;; -y|--yes) yes=true; shift;; -h|--help) usage; exit 0;; *) die "unknown argument: $1";; esac; done
-[[ -n "$inventory" && -f "$inventory" ]] || die 'a valid --inventory is required'; command -v ansible >/dev/null || die 'Ansible is required'; [[ "$dry" == true || "$yes" == true ]] || die 'use --dry-run first, then --yes'
+  -i|--inventory) inventory="${2:-}"; shift 2 || die "$1 needs a value";;
+  -l|--limit)
+    # Without this check, "--limit --dry-run" would start a real cleanup.
+    [[ -n "${2:-}" && "$2" != -* ]] || die '--limit needs a host or group name'
+    limit="$2"; shift 2;;
+  --dry-run) dry=true; shift;;
+  --purge-runtime) purge=true; shift;;
+  -y|--yes) die '--yes no longer exists: the cleanup always asks for a typed confirmation';;
+  -h|--help) usage; exit 0;;
+  *) die "unknown argument: $1";;
+esac; done
+[[ -n "$inventory" && -f "$inventory" ]] || die 'a valid --inventory is required'
+[[ -n "$limit" ]] || die '--limit is required: name the hosts or groups to clean'
+command -v ansible >/dev/null || die 'Ansible is required'
+
+listing="$(ansible "$limit" -i "$inventory" --list-hosts)" || die 'could not read the hosts from the inventory'
+mapfile -t hosts < <(awk 'NR > 1 && NF { print $1 }' <<<"$listing")
+[[ ${#hosts[@]} -gt 0 ]] || die "no hosts match --limit $limit"
+
 printf 'Inventory: %s\nLimit: %s\nDry run: %s\nPurge runtime: %s\n' "$inventory" "$limit" "$dry" "$purge"
+printf 'Machines (%d):\n' "${#hosts[@]}"; printf '  %s\n' "${hosts[@]}"
+if [[ "$dry" != true ]]; then
+  phrase=CLEAN-VMS; [[ "$purge" == true ]] && phrase=PURGE-VM-RUNTIME
+  printf '\nThis cannot be undone. Type %s to clean these machines: ' "$phrase"
+  answer=""; read -r answer || true
+  if [[ "$answer" != "$phrase" ]]; then
+    printf '\nNot confirmed; nothing was removed.\n'
+    exit 3
+  fi
+fi
+
+# Use the hosts listed above, so that exactly those machines are cleaned.
+targets="$(IFS=,; printf '%s' "${hosts[*]}")"
 # Explicit interpreter prevents Ansible from invoking this Bash script under /bin/sh.
-args=("$limit" -i "$inventory" -b -m ansible.builtin.script -a "$SELF --remote-cleanup $dry $purge executable=/bin/bash")
+args=("$targets" -i "$inventory" -b -m ansible.builtin.script -a "$SELF --remote-cleanup $dry $purge executable=/bin/bash")
 [[ "$dry" == true ]] && args=(-v "${args[@]}")
-ansible "${args[@]}"
+# Always 1 on failure: Ansible itself can return 3, which here means "not confirmed".
+ansible "${args[@]}" || die 'the cleanup did not finish on every machine; see the messages above'
