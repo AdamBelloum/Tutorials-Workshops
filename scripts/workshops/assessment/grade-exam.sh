@@ -141,7 +141,8 @@ case "$reports_root/" in
     exit 2
     ;;
 esac
-mkdir -p -m 0700 -- "$reports_root"
+# Private because of the umask above, including any parent folders made here.
+mkdir -p -- "$reports_root"
 out_dir="$reports_root/${workshop}_${module_dir}_$(date -u +%Y%m%dT%H%M%SZ)"
 
 printf '%s\n' \

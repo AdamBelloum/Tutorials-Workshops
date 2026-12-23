@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Module 3-only Compose runtime controls.
 # Sourced by scripts/workshops/cloud-computing-soa/module3-main.sh.
 
