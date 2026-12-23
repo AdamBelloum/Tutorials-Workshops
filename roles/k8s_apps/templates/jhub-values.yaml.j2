@@ -1141,10 +1141,12 @@ singleuser:
               mkdir -p "$module2_beginner_workspace"
               chown 1000:100 "$module2_beginner_workspace"
               chmod 0755 "$module2_beginner_workspace"
-              copy_seed_file \
-                "$module2_beginner_source/$module2_beginner_notebook" \
-                "$module2_beginner_workspace/$module2_beginner_notebook" \
-                false
+              for filename in 00_START_HERE.md "$module2_beginner_notebook"; do
+                copy_seed_file \
+                  "$module2_beginner_source/$filename" \
+                  "$module2_beginner_workspace/$filename" \
+                  false
+              done
               write_receipt_if_absent \
                 "$module2_beginner_workspace/MODULE2_BEGINNER_SEED_RECEIPT.txt" \
                 "$module2_beginner_notebook"
@@ -1153,10 +1155,12 @@ singleuser:
               mkdir -p "$module2_advanced_workspace"
               chown 1000:100 "$module2_advanced_workspace"
               chmod 0755 "$module2_advanced_workspace"
-              copy_seed_file \
-                "$module2_advanced_source/$module2_advanced_notebook" \
-                "$module2_advanced_workspace/$module2_advanced_notebook" \
-                false
+              for filename in 00_START_HERE.md "$module2_advanced_notebook"; do
+                copy_seed_file \
+                  "$module2_advanced_source/$filename" \
+                  "$module2_advanced_workspace/$filename" \
+                  false
+              done
               write_receipt_if_absent \
                 "$module2_advanced_workspace/MODULE2_ADVANCED_SEED_RECEIPT.txt" \
                 "$module2_advanced_notebook"
@@ -1173,10 +1177,12 @@ singleuser:
               chown 1000:100 "$module2_solutions_workspace"
               chmod 0755 "$module2_solutions_workspace"
 
-              copy_seed_file \
-                "$module2_solutions_source/$module2_solutions_notebook" \
-                "$module2_solutions_workspace/$module2_solutions_notebook" \
-                false
+              for filename in 00_START_HERE.md "$module2_solutions_notebook"; do
+                copy_seed_file \
+                  "$module2_solutions_source/$filename" \
+                  "$module2_solutions_workspace/$filename" \
+                  false
+              done
               write_receipt_if_absent \
                 "$module2_solutions_workspace/MODULE2_SOLUTIONS_RELEASE_RECEIPT.txt" \
                 "$module2_solutions_notebook"
