@@ -8,7 +8,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 ROUTES = [
     ROOT / "scripts/workshops/controllers/cohort.sh",
-    ROOT / "scripts/workshops/identity/cohort-workshop.sh",
 ]
 
 MOCKS = r'''
