@@ -49,6 +49,11 @@ Choose one list:
 Not available yet: Cloud Computing SOA modules 4 and 5, and the Advanced levels
 of Introduction to AI module 1, Spark and HPC.
 
+**Several modules of Introduction to AI:** you can publish the next module without
+a reset. Skip Part A and new passwords. Participants then restart their server to
+receive the files: in JupyterLab, **File** > **Hub Control Panel** > **Stop My
+Server**, then **Start My Server**. Their earlier files stay.
+
 ### Introduction to AI: module 1
 
 Only the Beginner level is available.

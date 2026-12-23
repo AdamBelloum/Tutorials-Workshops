@@ -17,30 +17,51 @@ Run the organiser menu from the repository root:
 scripts/workshops/organizer-main.sh
 ```
 
-The menu provides two workshop lifecycle actions:
+The main menu offers:
 
-1. **Prepare and initialise a beginner or advanced workshop**
-2. **Delete participant workspaces and Keycloak identities**
+1. **Manage participant cohort**: create the accounts, issue the passwords and
+   show the account status.
+2. **Reconcile workshop applications**: needed only when the repository was
+   updated since the last reset.
+3. **Select workshops**: check, prepare and publish a workshop.
+4. **Assessment**: create and publish exams, collect submissions, create badges.
+5. **Reset workshop cycle**: see [below](#reset-workshop-cycle).
 
-Flower server and client processes are not started by preparation. Start them only after cohort preparation has completed.
+Most menu items also exist as a command, for example `organizer-main.sh status`.
+`organizer-main.sh --help` lists them.
 
-## Prepare a workshop cohort
+After an update of the repository (`git pull`), also set `EDGE_AI_BLUEPRINT_REF`
+in `scripts/workshops/workshop-release.env` to the new commit
+(`git rev-parse HEAD`).
 
-Choose menu option `1` and select `beginner` or `advanced`.
+## Prepare a workshop
 
-Preparation first validates workshop readiness and then initialises the selected cohort. It creates the participant-level workshop state required for the selected tutorial, including the identities, group assignments, workspace setup, and prepared local data required by the workshop workflow.
+Follow the [memo](workshop-organiser-memo.md): it has one numbered list per
+workshop. The order is the same for every workshop:
 
-For automation, use an explicit mode and the required safety acknowledgement:
+1. Start from a clean state: the last reset ended with "RESET COMPLETE".
+2. Provision the participant accounts, unless they were kept.
+3. Prepare and publish the workshop from its own menu.
+4. Issue the passwords.
+5. Log in as one participant and run the first exercise.
+6. Hand out the passwords.
+
+Only one workshop can be active. Publishing a different one is refused until
+"Reset active workshop" has completed.
+
+Participants receive the files when their JupyterHub server starts. A server
+that is already running does not receive them.
+
+Federated Learning can also be prepared without the menu. The confirmation
+option is required because this can replace participant workspaces:
 
 ```bash
 scripts/workshops/organizer-main.sh \
   --non-interactive \
   --mode beginner \
   --confirm-cohort-reset \
-  prepare
+  fl-prepare
 ```
-
-The explicit acknowledgement is required because cohort preparation may replace participant JupyterHub workspaces.
 
 ## Reset workshop cycle
 
@@ -85,6 +106,12 @@ reachable, with Docker running, whichever workshop was active.
 
 Prepare the HPC workshop again before you use it: every reset removes its
 staging folders.
+
+**Tested on the Tier 2 platform (22-23 December 2026):** for Introduction to AI
+(modules 1, 2 and 3), Federated Learning, Spark with Livy, Cloud Computing SOA
+Module 3 and HPC, all Beginner level, the state after the reset was the same as
+before the workshop was published. The other workshops and levels are not tested
+yet.
 
 ### Remove identities and credential exports
 
@@ -155,4 +182,6 @@ pod-level access are untested.
 
 ## Participant guidance
 
-Provide participants with their credentials only after preparation succeeds. Participants should follow the `00_START_HERE.md` notebook guide for their selected workshop level. The participant guides describe work after cohort preparation; they do not replace organiser preparation or reset procedures.
+Give participants their passwords only after the workshop is published and you
+have tested it as one participant. Tell them which folder to open in JupyterLab:
+the [memo](workshop-organiser-memo.md) names it for every workshop.
