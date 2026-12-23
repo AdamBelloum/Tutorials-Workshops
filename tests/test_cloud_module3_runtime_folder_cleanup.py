@@ -1,4 +1,4 @@
-"""The Module 3 reset leaves no empty runtime folder on a worker.
+"""The Module 3 reset leaves no empty folders on a worker.
 
 Runs the real worker script in a temporary folder with a stub for docker.
 """
@@ -18,7 +18,8 @@ class RuntimeFolderCleanupTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name)
-        self.parent = self.base / "digitafrica"
+        self.lib = self.base / "lib"  # stands for /var/lib
+        self.parent = self.lib / "digitafrica"
         self.root = self.parent / "module3-runtime"
         self.root.mkdir(parents=True)
         self.bin = self.base / "bin"
@@ -52,19 +53,33 @@ class RuntimeFolderCleanupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def test_reset_removes_the_group_folder_and_the_empty_folder_above(self):
+    def test_reset_removes_the_group_folder_and_the_empty_folders_above(self):
         self.provision("group_01")
         self.assertIn("RESET_OK group=group_01", self.run_worker("reset"))
-        self.assertFalse(self.root.exists())
-        self.assertTrue(self.parent.is_dir())
+        self.assertEqual(list(self.lib.iterdir()), [])
 
-    def test_reset_removes_an_empty_folder_left_by_an_earlier_reset(self):
+    def test_reset_removes_empty_folders_left_by_an_earlier_reset(self):
         self.assertIn("NOT_PROVISIONED", self.run_worker("reset"))
-        self.assertFalse(self.root.exists())
+        self.assertEqual(list(self.lib.iterdir()), [])
+
+    def test_reset_removes_the_upper_folder_when_only_that_one_is_left(self):
+        self.root.rmdir()
+        self.assertIn("NOT_PROVISIONED", self.run_worker("reset"))
+        self.assertEqual(list(self.lib.iterdir()), [])
 
     def test_reset_without_any_folder_succeeds(self):
         self.root.rmdir()
+        self.parent.rmdir()
         self.assertIn("NOT_PROVISIONED", self.run_worker("reset"))
+        self.assertTrue(self.lib.is_dir())
+
+    def test_reset_keeps_the_upper_folder_when_it_holds_something_else(self):
+        self.provision("group_01")
+        other = self.parent / "other"
+        other.write_text("keep")
+        self.assertIn("RESET_OK", self.run_worker("reset"))
+        self.assertFalse(self.root.exists())
+        self.assertEqual(other.read_text(), "keep")
 
     def test_reset_keeps_the_folder_of_another_group(self):
         self.provision("group_01")

@@ -188,11 +188,14 @@ owner_matches() {
     grep -Fxq "runtime_path=${runtime_dir}" "$marker"
 }
 
-# Remove the folder that held the group folders, unless it still holds something.
-remove_empty_runtime_root() {
-  local runtime_root="${runtime_dir%/*}"
-  [[ -d "$runtime_root" && ! -L "$runtime_root" ]] || return 0
-  rmdir --ignore-fail-on-non-empty -- "$runtime_root"
+# Remove module3-runtime and then digitafrica, which starting the runtime created.
+# A folder that still holds something stays.
+remove_empty_runtime_folders() {
+  local folder runtime_root="${runtime_dir%/*}"
+  for folder in "$runtime_root" "${runtime_root%/*}"; do
+    [[ -d "$folder" && ! -L "$folder" ]] || continue
+    rmdir --ignore-fail-on-non-empty -- "$folder" || return 1
+  done
 }
 
 configure_runtime_bind() {
@@ -327,7 +330,7 @@ elif [[ "$operation" == "reset" || "$operation" == "reset-plan" ]]; then
 
   if [[ ! -e "$runtime_dir" && ! -L "$runtime_dir" ]]; then
     if [[ -z "${containers}${networks}${volumes}" ]]; then
-      if [[ "$dry_run" == false ]]; then remove_empty_runtime_root; fi
+      if [[ "$dry_run" == false ]]; then remove_empty_runtime_folders; fi
       printf 'NOT_PROVISIONED group=%s inventory_alias=%s\n' "$group_id" "$inventory_alias"
       exit 0
     fi
@@ -406,7 +409,7 @@ elif [[ "$operation" == "reset" || "$operation" == "reset-plan" ]]; then
     echo "ERROR: Module 3 runtime directory remains for ${group_id} after reset." >&2
     exit 3
   fi
-  remove_empty_runtime_root
+  remove_empty_runtime_folders
   printf 'RESET_OK group=%s inventory_alias=%s project=%s\n' "$group_id" "$inventory_alias" "$project"
 else
   echo "ERROR: Unsupported Module 3 runtime operation." >&2
