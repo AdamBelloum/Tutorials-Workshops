@@ -1,5 +1,6 @@
 """Offline checks for Introduction to AI file delivery and Module 1 publication."""
 
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -127,6 +128,29 @@ class Module1PublicationTests(unittest.TestCase):
         self.assertNotIn("REMOTE:", output)
         self.assertNotIn("is now active", output)
         self.assertIn("workshop state is unchanged", output)
+
+    def test_status_shows_the_checksum_of_the_source_notebook(self):
+        text = (ROOT / MODULE1).read_text()
+        start = text.index("remote_status_script() {")
+        function = text[start:text.index("\n}\n", text.index("\nREMOTE_STATUS\n", start)) + 3]
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "k3s"
+            fake.write_text(f"#!/usr/bin/env bash\ncat '{ROOT / NOTEBOOK}'\n")
+            fake.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-c", f"{function}\nremote_status_script | bash"],
+                text=True, capture_output=True, timeout=20,
+                env={
+                    **os.environ, "DIGITAFRICA_NAMESPACE": "test",
+                    "PATH": f"{directory}:{os.environ['PATH']}",
+                },
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = hashlib.sha256((ROOT / NOTEBOOK).read_bytes()).hexdigest()
+        self.assertEqual(result.stdout.splitlines(), [
+            "module1_configmap_status=published",
+            f"module1_configmap_sha256={expected}",
+        ])
 
 
 if __name__ == "__main__":

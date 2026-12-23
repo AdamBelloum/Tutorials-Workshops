@@ -223,19 +223,22 @@ if ! k3s kubectl -n "$namespace" get configmap \
   exit 0
 fi
 
-notebook="$(
+read_notebook() {
   k3s kubectl -n "$namespace" get configmap \
     digitafrica-introduction-to-ai-module1 \
     -o jsonpath='{.data.01_symbolic_ai_tutorial\.ipynb}'
-)"
+}
 
+notebook="$(read_notebook)"
 if [[ -z "$notebook" ]]; then
   printf '%s\n' 'module1_configmap_status=placeholder'
   exit 0
 fi
 
 printf '%s\n' 'module1_configmap_status=published'
-printf '%s' "$notebook" | sha256sum | awk '{print "module1_configmap_sha256=" $1}'
+# Not from "$notebook": $(...) drops the final line break, and the checksum
+# would then differ from the one shown for the source notebook.
+read_notebook | sha256sum | awk '{print "module1_configmap_sha256=" $1}'
 REMOTE_STATUS
 }
 
