@@ -118,13 +118,45 @@ Steps 5 and 6 are only for the Beginner level.
 2. Main menu: **3** Select workshops, then **3** Cloud Computing SOA.
 3. **3** Module 3.
 4. **1** Check local assets.
-5. **5** Start beginner containerization runtime; answer `y`. This takes some minutes. Write down the `AUTH_ENDPOINT` and `SHORTENER_ENDPOINT` of each group.
+5. **5** Start beginner containerization runtime; answer `y`. This takes some minutes. You must see an `AUTH_ENDPOINT` and a `SHORTENER_ENDPOINT` for every group. From now until step 8 is done, nobody should start a JupyterHub server: it would fail.
 6. **6** Show beginner containerization runtime status: `auth` and `shortener` must be up for every group.
 7. **7** Publish Beginner, **8** Publish Intermediate, or **9** Publish Advanced workshop; answer `y`.
-8. Check that you see "Module 3 state updated for subsequent participant spawns only".
+8. Check that you see "Module 3 state updated for subsequent participant spawns only". If you don't, the workshop is not published: solve the error and repeat step 7.
 9. **3** Check publication readiness. In this module, the check works only after publishing.
-10. Beginner: give each group its own two addresses, with `http://` in front. The notebook asks for them.
+10. Beginner: give each group its own two addresses; see [Addresses for the notebook](#addresses-for-the-notebook).
 11. Do [Part C](#part-c-test-and-hand-out-the-passwords). Participants find the files in the folder `Cloud-Computing-SOA/Module-3`.
+
+#### Addresses for the notebook
+
+The Beginner notebook asks for two addresses. To see them again, run this on the
+admin machine, with the same user that started the runtime:
+
+```bash
+cat ~/.local/state/digitafrica/module3-runtime/endpoints.tsv
+```
+
+Each line is for one group. Put `http://` in front of the last two values. For
+example, if the line of `group_01` ends with `10.42.1.1:5001` and
+`10.42.1.1:5000`, that group types:
+
+| The notebook asks for | Type |
+|---|---|
+| Auth service base URL | `http://10.42.1.1:5001` |
+| Shortener service base URL | `http://10.42.1.1:5000` |
+
+A group can reach only its own services, so the addresses of another group do
+not work. The addresses can differ in your installation.
+
+#### If something goes wrong
+
+- **The JupyterHub server does not start, with "Back-off restarting failed
+  container seed-notebooks":** the workshop was probably not published when the
+  server was started. Do steps 7 and 8. Then wait until JupyterHub reports that
+  the start failed (up to 15 minutes), and start the server again.
+- **The notebook says "Could not reach ..." or "Connection refused":** first
+  check that the group typed its own two addresses. Then check the services with
+  **6** Show beginner containerization runtime status.
+- **The notebook prints "Observed 403":** this is the correct result.
 
 ### Big Data: Spark
 
