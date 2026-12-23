@@ -33,7 +33,7 @@
       --from-file=prepare-module5-node-runtime.py=/opt/digitafrica/k8s-runtime/module5-node/prepare-module5-node-runtime.py \
       --from-file=module5-node-runtime.json=/opt/digitafrica/k8s-runtime/module5-node/module5-node-runtime.json \
       --from-file=module5-node-launch.sh=/opt/digitafrica/k8s-runtime/module5-node/module5-node-launch.sh \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
   register: module5_node_runtime_configmap

@@ -34,7 +34,7 @@
 
 - name: Wait for node to appear in the cluster
   ansible.builtin.shell: |
-    set -e
+    set -euo pipefail
     k3s kubectl get nodes --no-headers | awk '{print $1}' | grep -Fx -e "{{ ansible_hostname }}" -e "{{ ansible_fqdn }}" >/dev/null
   delegate_to: "{{ digitafrica_deployment.k3s_server_host }}"
   args:
@@ -42,4 +42,5 @@
   retries: 30
   delay: 2
   register: node_seen
+  changed_when: false
   until: node_seen.rc == 0

@@ -371,11 +371,13 @@
     set -euo pipefail
     find /opt/digitafrica/k8s-notebooks/cloud-computing-soa/module2/source \
       \( -type d -name keys -o -type d -name __pycache__ \) \
-      -prune -exec rm -rf {} +
+      -prune -print -exec rm -rf {} +
     find /opt/digitafrica/k8s-notebooks/cloud-computing-soa/module2/source \
-      -type f -name '*.py[cod]' -delete
+      -type f -name '*.py[cod]' -print -delete
   args:
     executable: /bin/bash
+  register: module2_runtime_artefacts
+  changed_when: module2_runtime_artefacts.stdout | length > 0
   tags:
     - workshop_assets
     - workshop_application_reconciliation
@@ -433,10 +435,14 @@
     k3s kubectl get ns {{ digitafrica_deployment.digitafrica_namespace }} >/dev/null 2>&1 || k3s kubectl create ns {{ digitafrica_deployment.digitafrica_namespace }}
   args:
     executable: /bin/bash
+  register: workshop_namespace
+  changed_when: workshop_namespace.stdout is search(' created$')
   tags:
     - workshop_assets
     - workshop_application_reconciliation
 
+# "kubectl create --dry-run" writes "creationTimestamp: null". With that line,
+# "kubectl apply" reports "configured" every time, so all tasks below remove it.
 - name: Create/update Cloud Computing SOA Module 2 asset ConfigMaps
   ansible.builtin.shell: |
     set -euo pipefail
@@ -452,7 +458,7 @@
       --from-file=shortener_service_shortener_py="$root/beginner/shortener_service/shortener.py" \
       --from-file=upstream_participants_guide_md="$root/beginner/upstream-participants-guide.md" \
       --from-file=module2_beginner_guided_ipynb="$root/beginner/02-microservices-guided.ipynb" \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
 
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} \
       create configmap digitafrica-notebooks-cloud-computing-soa-module2-intermediate \
@@ -463,7 +469,7 @@
       --from-file=auth_service_auth_py="$root/intermediate/auth_service/auth.py" \
       --from-file=shortener_service_shortener_py="$root/intermediate/shortener_service/shortener.py" \
       --from-file=upstream_participants_guide_md="$root/intermediate/upstream-participants-guide.md" \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
 
     # The advanced track gets the specification and two near-empty service
     # files, but not the module README and .gitignore: they describe the
@@ -474,7 +480,7 @@
       --from-file=advanced_readme_md="$root/advanced/README.md" \
       --from-file=auth_service_auth_py="$root/advanced/auth_service/auth.py" \
       --from-file=shortener_service_shortener_py="$root/advanced/shortener_service/shortener.py" \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
 
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} \
       create configmap digitafrica-notebooks-cloud-computing-soa-module2-solutions \
@@ -484,16 +490,18 @@
       --from-file=setup_local_keys_sh="$root/solutions/setup_local_keys.sh" \
       --from-file=auth_service_auth_py="$root/solutions/auth_service/auth.py" \
       --from-file=shortener_service_shortener_py="$root/solutions/shortener_service/shortener.py" \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
 
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} \
       create configmap digitafrica-notebooks-cloud-computing-soa-module2-tests \
       --from-file=read_from_csv="$root/shared/tests/read_from.csv" \
       --from-file=test_microservices_py="$root/shared/tests/test_microservices.py" \
       --from-file=test_ownership_isolation_py="$root/shared/tests/test_ownership_isolation.py" \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: module2_configmaps
+  changed_when: module2_configmaps.stdout is search('(?m) (created|configured)$')
   tags:
     - workshop_assets
     - workshop_application_reconciliation
@@ -522,9 +530,11 @@
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} \
       create configmap digitafrica-assessment-tools \
       --from-file=assessment_tools.py=/opt/digitafrica/k8s-notebooks/assessment/assessment_tools.py \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: assessment_tools_configmap
+  changed_when: assessment_tools_configmap.stdout is search('(?m) (created|configured)$')
   tags:
     - workshop_assets
     - workshop_application_reconciliation
@@ -667,9 +677,12 @@
         )
         temporary.chmod(0o644)
         temporary.replace(destination)
+        print(f"updated {destination}")
     PYTHON_PROVENANCE
   args:
     executable: /bin/bash
+  register: tutorial_provenance
+  changed_when: tutorial_provenance.stdout | length > 0
   tags:
     - workshop_assets
     - workshop_application_reconciliation
@@ -835,10 +848,12 @@
       create secret generic jupyterhub-oidc \
       --from-literal=client-id={{ oidc.oidc_client_id | quote }} \
       --from-literal=client-secret={{ lookup('ansible.builtin.file', oidc.oidc_client_secret_file) | trim | quote }} \
-      --dry-run=client -o yaml | \
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | \
       k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: jupyterhub_oidc_secret
+  changed_when: jupyterhub_oidc_secret.stdout is search('(?m) (created|configured)$')
   no_log: true
   when: oidc.oidc_enabled | default(false) | bool
 
@@ -847,7 +862,7 @@
     set -euo pipefail
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} create configmap {{ item.name }} \
       --from-file={{ item.path }}/ \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
   loop:
@@ -1103,9 +1118,11 @@
     set -euo pipefail
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} create configmap {{ item.value.configmap_name }} \
       --from-file=requirements.lock=/opt/digitafrica/k8s-runtime/{{ item.key }}/requirements.lock \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: runtime_requirements_configmaps
+  changed_when: runtime_requirements_configmaps.stdout is search('(?m) (created|configured)$')
   loop: "{{ workshop_notebook_runtime_profiles | dict2items }}"
   when: workshop_notebook_runtime.enabled | default(false) | bool
   tags:
@@ -1152,17 +1169,20 @@
     fi
   args:
     executable: /bin/bash
+    creates: /opt/digitafrica/tls/tls.key
   when: digitafrica_deployment.expose_mode == 'ingress' and digitafrica_deployment.tls_mode | default('none') == 'selfsigned'
 
 - name: Create/update jhub-tls secret (self-signed)
   ansible.builtin.shell: |
-    set -e
+    set -euo pipefail
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} create secret tls jhub-tls \
       --cert=/opt/digitafrica/tls/tls.crt \
       --key=/opt/digitafrica/tls/tls.key \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: jhub_tls_selfsigned
+  changed_when: jhub_tls_selfsigned.stdout is search('(?m) (created|configured)$')
   when: digitafrica_deployment.expose_mode == 'ingress' and digitafrica_deployment.tls_mode | default('none') == 'selfsigned'
 
 # ── TLS: provided (user supplies their own cert) ───────────────────────────────
@@ -1178,13 +1198,15 @@
 
 - name: Create/update jhub-tls secret (provided cert)
   ansible.builtin.shell: |
-    set -e
+    set -euo pipefail
     k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} create secret tls jhub-tls \
       --cert=/opt/digitafrica/tls/tls.crt \
       --key=/opt/digitafrica/tls/tls.key \
-      --dry-run=client -o yaml | k3s kubectl apply -f -
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' | k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: jhub_tls_provided
+  changed_when: jhub_tls_provided.stdout is search('(?m) (created|configured)$')
   when: digitafrica_deployment.expose_mode == 'ingress' and digitafrica_deployment.tls_mode | default('none') == 'provided'
 
 # ── TLS: Let's Encrypt via cert-manager ───────────────────────────────────────
@@ -1230,6 +1252,8 @@
     k3s kubectl apply -f /opt/digitafrica/k8s/letsencrypt-issuer.yaml
   args:
     executable: /bin/bash
+  register: letsencrypt_issuer
+  changed_when: letsencrypt_issuer.stdout is search('(?m) (created|configured)$')
   when: digitafrica_deployment.expose_mode == 'ingress' and digitafrica_deployment.tls_mode | default('none') == 'letsencrypt'
 
 - name: Add JupyterHub helm repo and update
@@ -1239,17 +1263,7 @@
     helm repo update
   args:
     executable: /bin/bash
-
-# One-time migration only: never remove Helm-managed resources during routine reconciliation.
-# Set digitafrica_cleanup_legacy_jupyterhub_resources: true explicitly when needed.
-- name: Cleanup previous manual JupyterHub resources (best-effort)
-  ansible.builtin.shell: |
-    set -e
-    k3s kubectl -n {{ digitafrica_deployment.digitafrica_namespace }} delete all,cm,secret,role,rolebinding,sa \
-      -l app=jupyterhub --ignore-not-found || true
-  args:
-    executable: /bin/bash
-  when: digitafrica_cleanup_legacy_jupyterhub_resources | default(false) | bool
+  changed_when: false  # Only refreshes the local chart index.
 
 - name: Apply Traefik redirect-slash middleware for JupyterHub
   ansible.builtin.shell: |
@@ -1257,6 +1271,8 @@
     k3s kubectl apply -f /opt/digitafrica/k8s/05-traefik-middleware.yaml
   args:
     executable: /bin/bash
+  register: redirect_slash_middleware
+  changed_when: redirect_slash_middleware.stdout is search('(?m) (created|configured)$')
   when: digitafrica_deployment.expose_mode == 'ingress'
   tags:
     - workshop_application_reconciliation
@@ -1333,6 +1349,7 @@
     done
   args:
     executable: /bin/bash
+  changed_when: false
   become: true
   tags:
     - workshop_application_reconciliation

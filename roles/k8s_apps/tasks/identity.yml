@@ -20,6 +20,8 @@
       k3s kubectl create namespace {{ digitafrica_deployment.identity.namespace }}
   args:
     executable: /bin/bash
+  register: identity_namespace
+  changed_when: identity_namespace.stdout is search(' created$')
   when: digitafrica_identity_enabled
   tags:
     - identity
@@ -116,6 +118,8 @@
     YAML
   args:
     executable: /bin/bash
+  register: identity_letsencrypt_issuer
+  changed_when: identity_letsencrypt_issuer.stdout is search('(?m) (created|configured)$')
   when:
     - digitafrica_identity_enabled
     - digitafrica_deployment.tls_mode | default('none') == 'letsencrypt'
@@ -155,10 +159,12 @@
       create secret tls keycloak-tls \
       --cert=/opt/digitafrica/keycloak-tls/tls.crt \
       --key=/opt/digitafrica/keycloak-tls/tls.key \
-      --dry-run=client -o yaml |
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' |
       k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: keycloak_tls_provided
+  changed_when: keycloak_tls_provided.stdout is search('(?m) (created|configured)$')
   no_log: true
   when:
     - digitafrica_identity_enabled
@@ -197,10 +203,12 @@
       create secret generic keycloak-bootstrap-admin \
       --from-literal=username={{ digitafrica_deployment.identity.admin_user | quote }} \
       --from-literal=password={{ lookup('ansible.builtin.file', digitafrica_deployment.identity.bootstrap_admin_password_file) | trim | quote }} \
-      --dry-run=client -o yaml |
+      --dry-run=client -o yaml | sed '/^  creationTimestamp: null$/d' |
       k3s kubectl apply -f -
   args:
     executable: /bin/bash
+  register: keycloak_bootstrap_secret
+  changed_when: keycloak_bootstrap_secret.stdout is search('(?m) (created|configured)$')
   no_log: true
   when: digitafrica_identity_enabled
   tags:
@@ -231,6 +239,8 @@
     k3s kubectl apply -f /opt/digitafrica/k8s/keycloak.yaml
   args:
     executable: /bin/bash
+  register: keycloak_resources
+  changed_when: keycloak_resources.stdout is search('(?m) (created|configured)$')
   when: digitafrica_identity_enabled
   tags:
     - identity

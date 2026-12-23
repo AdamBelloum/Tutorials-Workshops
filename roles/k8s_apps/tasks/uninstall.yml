@@ -1,6 +1,14 @@
-- name: Remove digitafrica and monitoring namespaces
-  ansible.builtin.shell: |
-    k3s kubectl delete namespace digitafrica monitoring --ignore-not-found
-  args:
-    executable: /bin/bash
+- name: Remove the workshop namespace
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - delete
+      - namespace
+      - "{{ digitafrica_deployment.digitafrica_namespace }}"
+      - --ignore-not-found
+  register: workshop_namespace_removal
+  changed_when: "'deleted' in workshop_namespace_removal.stdout"
+  # An error is shown but does not stop the run: k3s itself is uninstalled
+  # next, and that must also work when the cluster no longer answers.
   ignore_errors: true
