@@ -120,7 +120,8 @@ For each current or previously recorded Module 3 target VM:
   `docker compose down --volumes --remove-orphans --rmi local`, followed by a
   sweep for remaining resources that carry the project label;
 - the runtime directory `/var/lib/digitafrica/module3-runtime/group_NN`,
-  including the generated authentication keys, and its marker file.
+  including the generated authentication keys, and its marker file;
+- the directory `/var/lib/digitafrica/module3-runtime` itself, when it is empty.
 
 In Kubernetes, every NetworkPolicy named `module3-group-<N>-runtime-egress` in
 the `digitafrica` namespace is deleted, for any group number. The organiser's
