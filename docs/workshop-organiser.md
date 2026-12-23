@@ -106,8 +106,9 @@ artifacts. It selects resources by name or label.
 "Reset active workshop" always does this, whichever workshop is active. Its
 warning names the Module 3 data, and there is no second confirmation.
 
-(In the Module 3 menu, option `9` starts the beginner containerization runtime
-on the assigned VMs and option `10` shows its status.)
+(In the Module 3 menu, option `5` starts the beginner containerization runtime
+on the assigned VMs and option `6` shows its status. Starting the runtime does
+not publish the workshop.)
 
 ### What the reset removes
 

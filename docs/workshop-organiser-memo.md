@@ -118,7 +118,7 @@ Steps 5 and 6 are only for the Beginner level.
 2. Main menu: **3** Select workshops, then **3** Cloud Computing SOA.
 3. **3** Module 3.
 4. **1** Check local assets.
-5. **5** Start beginner containerization runtime; answer `y`. This takes some minutes. You must see an `AUTH_ENDPOINT` and a `SHORTENER_ENDPOINT` for every group. From now until step 8 is done, nobody should start a JupyterHub server: it would fail.
+5. **5** Start beginner containerization runtime; answer `y`. This takes some minutes. You must see an `AUTH_ENDPOINT` and a `SHORTENER_ENDPOINT` for every group. This does not publish the workshop yet.
 6. **6** Show beginner containerization runtime status: `auth` and `shortener` must be up for every group.
 7. **7** Publish Beginner, **8** Publish Intermediate, or **9** Publish Advanced workshop; answer `y`.
 8. Check that you see "Module 3 state updated for subsequent participant spawns only". If you don't, the workshop is not published: solve the error and repeat step 7.
@@ -150,9 +150,10 @@ not work. The addresses can differ in your installation.
 #### If something goes wrong
 
 - **The JupyterHub server does not start, with "Back-off restarting failed
-  container seed-notebooks":** the workshop was probably not published when the
-  server was started. Do steps 7 and 8. Then wait until JupyterHub reports that
-  the start failed (up to 15 minutes), and start the server again.
+  container seed-notebooks":** the delivery of the Module 3 files is probably
+  switched off, for example because **2** Reconcile workshop applications was
+  used after publishing. Do steps 7 and 8 again. Then wait until JupyterHub
+  reports that the start failed (up to 15 minutes), and start the server again.
 - **The notebook says "Could not reach ..." or "Connection refused":** first
   check that the group typed its own two addresses. Then check the services with
   **6** Show beginner containerization runtime status.

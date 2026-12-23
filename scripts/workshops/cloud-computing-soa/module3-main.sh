@@ -66,7 +66,7 @@ run_cloud_module3_menu() {
         ;;
       4) cloud_module3_show_deployment_status ||
            printf 'Deployed status check failed.\n' >&2 ;;
-      5) cloud_module3_ensure_route && cloud_module3_runtime_start ||
+      5) cloud_module3_start_runtime ||
            printf 'Module 3 runtime start did not complete.\n' >&2 ;;
       6) cloud_module3_runtime_status ||
            printf 'Module 3 runtime status check failed.\n' >&2 ;;
@@ -256,10 +256,12 @@ cloud_module3_set_workshop_state() {
   cloud_module3_run_deployed publish "$1"
 }
 
-# Save the Module 3 cleanup route before any runtime state is created, so a
-# later global reset finds it even if the workflow is interrupted.
-cloud_module3_ensure_route() {
-  cloud_module3_run_deployed route beginner
+# Start the runtime without selecting the workshop: only publication does that,
+# because participant servers fail while Module 3 is selected but its files are
+# not delivered yet. The global reset always cleans up the Module 3 runtime.
+cloud_module3_start_runtime() {
+  ensure_workshop_activation_allowed cloud-computing-soa || return $?
+  cloud_module3_runtime_start
 }
 
 cloud_module3_show_deployment_status() {
