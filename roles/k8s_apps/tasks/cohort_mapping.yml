@@ -3,6 +3,11 @@
 # fresh workshop cohort. This intentionally excludes identity, TLS, tutorial
 # assets, and participant-account lifecycle work.
 
+- name: Prepare the JupyterHub passwords of the Basic profile
+  ansible.builtin.include_tasks:
+    file: shared-password.yml
+  when: not (oidc.oidc_enabled | default(false) | bool)
+
 - name: Render JupyterHub Helm values for the current workshop cohort
   ansible.builtin.template:
     src: jhub-values.yaml.j2

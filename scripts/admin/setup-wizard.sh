@@ -2,7 +2,7 @@
 # Configure and deploy an independent DIGITAfrica Tier-1 or Tier-2 workshop.
 #
 # Profiles:
-#   basic                  Dummy-login workshop deployment.
+#   basic                  Shared-password workshop deployment for testing.
 #   managed-keycloak-oidc  Trusted TLS, managed Keycloak, and JupyterHub OIDC.
 #
 # The generated inventory and variables are local-only and excluded from Git.
@@ -41,6 +41,8 @@ KEYCLOAK_REALM="digitafrica"
 KEYCLOAK_ADMIN_USER="admin"
 KEYCLOAK_NAMESPACE="digitafrica-identity"
 KEYCLOAK_ADMIN_PASSWORD_FILE=""
+JUPYTERHUB_PARTICIPANT_PASSWORD_FILE=""
+JUPYTERHUB_ADMIN_PASSWORD_FILE=""
 MANAGED_DEPLOYMENT_PAUSED="false"
 RUN_DEPLOYMENT="false"
 KEYCLOAK_ACME_RATE_LIMIT_RETRY_AFTER=""
@@ -210,6 +212,7 @@ check_prerequisites() {
   require_command ansible
   require_command ansible-playbook
   require_command git
+  require_command python3
   require_command ssh
   require_command stat
   require_executable "${DEPLOY_SCRIPT}"
@@ -248,7 +251,7 @@ choose_deployment_tier() {
 choose_profile() {
   digitafrica_ui_heading "Setup / Deployment profile"
   digitafrica_ui_option 1 "Basic workshop"
-  digitafrica_ui_note "Self-signed TLS and JupyterHub dummy login."
+  digitafrica_ui_note "Controlled testing only: self-signed TLS, one shared participant password."
   digitafrica_ui_option 2 "Managed-Keycloak OIDC"
   digitafrica_ui_note "Trusted TLS, PostgreSQL, Keycloak, and JupyterHub OIDC."
   printf '\n'
@@ -402,6 +405,45 @@ prepare_keycloak_admin_password() {
   unset password confirmation
 }
 
+# Make a random password file, or keep the one that is there.
+ensure_password_file() {
+  local file="$1"
+  local length="$2"
+  local password
+
+  if [[ -e "$file" ]]; then
+    [[ -f "$file" && "$(stat -c '%a' "$file")" == "600" ]] ||
+      die "Existing password file must be a regular file with mode 0600: ${file}"
+    [[ -s "$file" ]] || die "Existing password file is empty: ${file}"
+    info "Keeping existing password file: ${file}"
+    return 0
+  fi
+
+  # Without characters that are easily confused, such as 0/O and 1/l/I.
+  password="$(python3 -c '
+import secrets, sys
+letters = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+print("".join(secrets.choice(letters) for _ in range(int(sys.argv[1]))))
+' "$length")" || die "Could not generate a password."
+
+  (
+    umask 077
+    mkdir -p "$(dirname "$file")"
+    printf '%s\n' "$password" > "$file"
+  ) || die "Could not write the password file: ${file}"
+  info "Created password file: ${file}"
+}
+
+prepare_basic_passwords() {
+  [[ "$IDENTITY_ENABLED" != "true" ]] || return 0
+
+  local folder="${REPO_ROOT}/secrets/jupyterhub/${PUBLIC_HOST}"
+  JUPYTERHUB_PARTICIPANT_PASSWORD_FILE="${folder}/participant.password"
+  JUPYTERHUB_ADMIN_PASSWORD_FILE="${folder}/admin.password"
+  ensure_password_file "$JUPYTERHUB_PARTICIPANT_PASSWORD_FILE" 16
+  ensure_password_file "$JUPYTERHUB_ADMIN_PASSWORD_FILE" 40
+}
+
 write_inventory() {
   mkdir -p "$VARS_DIR"
 
@@ -470,6 +512,8 @@ ${DEPLOYMENT_TIER}:
       - $(yaml_dq "${ADMIN_USER}")
     jupyterhub_public_url: $(yaml_dq "${scheme}://${PUBLIC_HOST}/jupyter")
     storage_class: $(yaml_dq "${STORAGE_CLASS}")
+    jupyterhub_participant_password_file: $(yaml_dq "${JUPYTERHUB_PARTICIPANT_PASSWORD_FILE}")
+    jupyterhub_admin_password_file: $(yaml_dq "${JUPYTERHUB_ADMIN_PASSWORD_FILE}")
   mlflow:
     enabled: false
     mlflow_port: 5000
@@ -934,6 +978,10 @@ show_summary() {
   if [[ "$IDENTITY_ENABLED" == "true" ]]; then
     printf 'Keycloak URL    : https://%s/keycloak\n' "$PUBLIC_HOST"
     printf 'JupyterHub URL  : https://%s/jupyter\n' "$PUBLIC_HOST"
+  else
+    printf 'JupyterHub login passwords (keep these files private):\n'
+    printf '  Participants  : %s\n' "$JUPYTERHUB_PARTICIPANT_PASSWORD_FILE"
+    printf '  Administrator : %s\n' "$JUPYTERHUB_ADMIN_PASSWORD_FILE"
   fi
 }
 
@@ -985,6 +1033,7 @@ main() {
   fi
 
   ensure_local_git_exclude
+  prepare_basic_passwords
   write_inventory
   write_variables
   show_summary

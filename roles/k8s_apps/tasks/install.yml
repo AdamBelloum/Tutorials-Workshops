@@ -787,6 +787,18 @@
     - workshop_seed
     - workshop_application_reconciliation
 
+- name: Prepare the JupyterHub passwords of the Basic profile
+  ansible.builtin.include_tasks:
+    file: shared-password.yml
+    apply:
+      tags:
+        - workshop_seed
+        - workshop_application_reconciliation
+  when: not (oidc.oidc_enabled | default(false) | bool)
+  tags:
+    - workshop_seed
+    - workshop_application_reconciliation
+
 - name: Render JupyterHub Helm values
   ansible.builtin.template:
     src: jhub-values.yaml.j2

@@ -40,6 +40,9 @@ tier1:
     jupyterhub_admin_users: ["admin"]
     jupyterhub_public_url: "https://145.100.135.209/jupyter"
     storage_class: "local-path"   # switch to your NFS class (e.g. nfs-client) for multi-node freedom
+    # Only for oidc_enabled: false. Local files, normally made by setup-wizard.sh.
+    # jupyterhub_participant_password_file: "/path/to/participant.password"  # 12 characters or more
+    # jupyterhub_admin_password_file: "/path/to/admin.password"              # 32 characters or more
 
   mlflow:
     enabled: false         # not tested yet

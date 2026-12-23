@@ -47,7 +47,7 @@ Deployment topology and authentication profile are separate choices:
 
 | Profile | Intended use | Important boundary |
 |---|---|---|
-| Basic fallback | Controlled testing using self-signed TLS and direct JupyterHub dummy authentication | Certificate warnings are expected; dummy authentication is unsuitable for untrusted public access |
+| Basic fallback | Controlled testing using self-signed TLS and a JupyterHub login with one shared participant password and a separate administrator password | Certificate warnings are expected; participants can log in as each other, so do not use it for graded workshops or untrusted public access |
 | Managed-Keycloak OIDC | Authenticated participant access with trusted TLS and managed identity integration | Deployment can pause until trusted TLS is ready; participant provisioning remains an organiser action |
 
 The administrator menu can resume paused managed-OIDC deployments after checking trusted TLS.
@@ -213,7 +213,7 @@ secrets/               Protected local secret records; not for Git
 - Use protected, ignored local files such as `secrets/`, Ansible Vault, or an approved secret store as supported by the workflow.
 - Distribute credential exports only through authorised channels.
 - Keep participant workspaces and generated datasets separate from source-controlled teaching assets.
-- Do not use dummy authentication for an untrusted public deployment.
+- Do not use the Basic profile for an untrusted public deployment: its participants share one password.
 - Use VM cleanup only on dedicated disposable machines and review its dry run.
 
 ## Origin and acknowledgements

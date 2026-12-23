@@ -3,7 +3,7 @@
 {% set _ = workshop_groups.append('group_%02d' | format(loop.index)) %}
 {% endfor %}
 {% set jupyterhub_admin_users = digitafrica_deployment.jupyterhub.jupyterhub_admin_users | default([]) %}
-{% set jupyterhub_legacy_allowed_users = (workshop_groups + jupyterhub_admin_users) | unique | list %}
+{% set jupyterhub_basic_allowed_users = (workshop_groups + jupyterhub_admin_users) | unique | list %}
 {% set workshop_group_nodes = {} %}
 {% for _worker in fl_workshop_client_hosts %}
 {% set _group_name = 'group_%02d' | format(loop.index) %}
@@ -78,6 +78,17 @@ hub:
     - name: digitafrica-jupyterhub-oidc
       mountPath: /etc/digitafrica/oidc
       readOnly: true
+{% else %}
+  # The passwords are never rendered into Helm values.
+  extraVolumes:
+    - name: digitafrica-jupyterhub-shared-password
+      secret:
+        secretName: jupyterhub-shared-password
+
+  extraVolumeMounts:
+    - name: digitafrica-jupyterhub-shared-password
+      mountPath: /etc/digitafrica/shared-password
+      readOnly: true
 {% endif %}
 
   # Hub retains Kubernetes' existing placement because its SQLite database uses
@@ -98,6 +109,37 @@ hub:
 
       c.GenericOAuthenticator.client_secret = (
           oidc_secret_file.read_text(encoding="utf-8").strip()
+      )
+{% else %}
+    05-digitafrica-shared-password: |
+      from pathlib import Path
+      from jupyterhub.authenticators.shared import SharedPasswordAuthenticator
+
+      class DigitafricaSharedPassword(SharedPasswordAuthenticator):
+          """Choose the password check by the account that is really used.
+
+          JupyterHub lowers the name only after checking the password, so
+          "Admin" would open the admin account with the participant password.
+          """
+
+          async def authenticate(self, handler, data):
+              name = self.normalize_username(data["username"])
+              return await super().authenticate(handler, {**data, "username": name})
+
+      c.JupyterHub.authenticator_class = DigitafricaSharedPassword
+
+      def digitafrica_password(name):
+          path = Path("/etc/digitafrica/shared-password") / name
+          password = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+          if not password:
+              raise RuntimeError(f"The JupyterHub password is missing: {name}")
+          return password
+
+      c.SharedPasswordAuthenticator.user_password = digitafrica_password(
+          "participant-password"
+      )
+      c.SharedPasswordAuthenticator.admin_password = digitafrica_password(
+          "admin-password"
       )
 {% endif %}
     10-digitafrica-group-workspace: |
@@ -295,7 +337,7 @@ hub:
 {% if oidc.oidc_enabled %}
       authenticator_class: generic-oauth
 {% else %}
-      authenticator_class: dummy
+      authenticator_class: shared-password
 {% endif %}
 
 {% if oidc.oidc_enabled %}
@@ -319,8 +361,8 @@ hub:
       allowed_users: {{ jupyterhub_admin_users | to_json }}
       allowed_groups: {{ workshop_groups | to_json }}
 {% else %}
-      # Deprecated compatibility path for non-OIDC regression tests.
-      allowed_users: {{ jupyterhub_legacy_allowed_users | to_json }}
+      # Basic profile: only the workshop groups and the administrators.
+      allowed_users: {{ jupyterhub_basic_allowed_users | to_json }}
 {% endif %}
       admin_users: {{ jupyterhub_admin_users | to_json }}
 

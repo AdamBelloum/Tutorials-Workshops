@@ -162,6 +162,8 @@ Set environment-specific values before deployment, in particular:
 | `tier1.jupyterhub.jupyter_nodeport` | `30888` | JupyterHub NodePort in NodePort mode |
 | `tier1.jupyterhub.storage_class` | `local-path` | StorageClass for JupyterHub user PVCs |
 | `tier1.jupyterhub.jupyterhub_admin_users` | `["admin"]` | JupyterHub administrator usernames |
+| `tier1.jupyterhub.jupyterhub_participant_password_file` | — | Basic profile: local file with the participant password (12 characters or more) |
+| `tier1.jupyterhub.jupyterhub_admin_password_file` | — | Basic profile: local file with the administrator password (32 characters or more) |
 | `tier1.mlflow.enabled` | `false` | Enable MLflow deployment |
 | `tier1.mlflow.mlflow_port` | `5000` | MLflow listening port |
 | `tier1.grafana_enabled` | `false` | Enable Grafana deployment |
@@ -172,7 +174,7 @@ MLflow and Grafana flags are reserved for future service implementation where ap
 
 | Variable | Default | Description |
 |---|---|---|
-| `oidc.oidc_enabled` | `false` | `true` = Keycloak/OIDC login; `false` = dummy authenticator |
+| `oidc.oidc_enabled` | `false` | `true` = Keycloak/OIDC login; `false` = Basic profile login with shared passwords |
 | `oidc.oidc_issuer_url` | — | Keycloak realm URL |
 | `oidc.oidc_client_id` | — | Keycloak client ID |
 | `oidc.oidc_client_secret` | — | Keycloak client secret |
@@ -310,7 +312,11 @@ Register the callback URL with the identity provider:
 https://<your-host>/jupyter/hub/oauth_callback
 ```
 
-When `oidc.oidc_enabled: false`, JupyterHub uses a dummy authenticator. This is appropriate only for controlled demonstrations and development because it accepts arbitrary username/password combinations.
+When `oidc.oidc_enabled: false`, JupyterHub uses one password for all participants and a separate one for the administrator. The setup wizard creates both as protected files under `secrets/jupyterhub/<your-host>/`, and the deployment stops if they are missing or too short.
+
+Participants can log in as each other, because they share a password. Use this profile only for controlled testing, not for graded workshops.
+
+An installation made with an older version needs the setup wizard again before its next deployment. To replace a password, delete its file, run the setup wizard, deploy, and restart the hub on the server: `sudo k3s kubectl -n digitafrica rollout restart deployment/hub`.
 
 ---
 
