@@ -1,6 +1,9 @@
 ---
-fl_venv: "/home/adam/.venvs/fl-workshop"
-fl_runtime_root: "/home/adam/fl-workshop"
+# Linux account that owns the Flower files and runs the Flower server: the
+# account Ansible logs in with (inventory, else remote_user in ansible.cfg).
+deploy_user: "{{ ansible_user | default(lookup('ansible.builtin.config', 'DEFAULT_REMOTE_USER'), true) }}"
+fl_venv: "/home/{{ deploy_user }}/.venvs/fl-workshop"
+fl_runtime_root: "/home/{{ deploy_user }}/fl-workshop"
 fl_client_count: "{{ fl_workshop_client_hosts | length }}"
 fl_num_rounds: 5
 fl_server_service_template: >-

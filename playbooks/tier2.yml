@@ -107,7 +107,7 @@
   hosts: tier2_server
   tags: [applications]
   vars: *tier2_deployment_vars
-  become: false  # Use adam's existing kubectl configuration
+  become: false  # The login account can read the k3s kubectl configuration
 
   roles:
     - role: fl_workshop_topology

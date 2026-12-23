@@ -30,8 +30,9 @@ STATE_KEYS = (
     "workshop_type", "workshop_module", "mode", "solutions_released",
     "cleanup_status",
 )
-FOLDERS = ["/opt/digitafrica", "/home/adam/fl-workshop"]
+FOLDERS = ["/opt/digitafrica"]
 FOLDER_PATTERNS = [
+    "/home/*/fl-workshop",
     "/var/lib/digitafrica*", "/etc/systemd/system/fl-workshop*",
 ]
 TOP_LEVEL = ["/opt/*", "/srv/*"]

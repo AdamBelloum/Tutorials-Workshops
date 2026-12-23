@@ -146,6 +146,23 @@ run_deployment_remote() {
   run_inventory_target_remote "${DIGITAFRICA_DEPLOYMENT_GROUP}" "$1"
 }
 
+# Linux account that owns the Flower files on the control plane. Ansible works
+# it out exactly as the roles do; nothing is run on the server.
+deployment_user() {
+  local output user
+
+  require_ansible_environment
+  output="$(ANSIBLE_STDOUT_CALLBACK=default ansible \
+    -i "${DIGITAFRICA_INVENTORY}" "${DIGITAFRICA_DEPLOYMENT_GROUP}" \
+    -m ansible.builtin.debug \
+    -a '{"msg": "DEPLOY-USER:{{ deploy_user | default(ansible_user | default(lookup('\''ansible.builtin.config'\'', '\''DEFAULT_REMOTE_USER'\''), true), true) }}:END"}' 2>&1)" ||
+    die "Could not read the deployment user from ${DIGITAFRICA_INVENTORY}."
+  user="$(sed -n 's/.*DEPLOY-USER:\([A-Za-z_][A-Za-z0-9_.-]*\):END.*/\1/p' <<<"${output}")"
+  [[ -n "${user}" && "${user}" != *$'\n'* ]] ||
+    die "Could not read one deployment user from ${DIGITAFRICA_INVENTORY}."
+  printf '%s\n' "${user}"
+}
+
 deployment_tier_name() {
   local tier="${DIGITAFRICA_DEPLOYMENT_TIER:-}"
 

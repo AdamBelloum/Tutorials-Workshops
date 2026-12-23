@@ -1,4 +1,6 @@
 ---
+# Account Ansible logs in with; same default as the fl_workshop_server roles.
+deploy_user: "{{ ansible_user | default(lookup('ansible.builtin.config', 'DEFAULT_REMOTE_USER'), true) }}"
 # Tier-1 compatibility defaults; standalone Tier-2 overrides these per play.
 digitafrica_deployment: "{{ tier1 }}"
 fl_workshop_server_group: "tier1_server"

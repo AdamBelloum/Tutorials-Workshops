@@ -73,6 +73,8 @@ Only populate the groups relevant to the deployment:
 - for Tier-1 only, no Tier-0 hosts are required;
 - Tier-1 requires exactly one server host and may have one or more agents.
 
+`ansible_user` is the Linux account Ansible logs in with. It must be a normal account with sudo rights and a folder in `/home`, not `root`. The Flower server runs as this account and its files are placed in `/home/<ansible_user>/fl-workshop`. Without `ansible_user`, `remote_user` in `ansible.cfg` is used. Changing the account later does not move or remove the files of the previous one.
+
 The inventory aliases, node hostnames, and Tier-1 configuration must be consistent. A k3s node may display its operating-system hostname rather than its Ansible inventory alias.
 
 ---

@@ -291,8 +291,14 @@ show_revisions_and_server_entrypoint() {
   local worker
   local group_id
   local index
-  local central_runtime_root="${FLOWER_RUNTIME_ROOT:-/home/adam/fl-workshop}"
+  local deploy_user
+  local central_runtime_root="${FLOWER_RUNTIME_ROOT:-}"
   local worker_runtime_root="${WORKSHOP_RUNTIME_ROOT:-/opt/digitafrica/fl-workshop}"
+
+  if [[ -z "$central_runtime_root" ]]; then
+    deploy_user="$(deployment_user)" || exit 1
+    central_runtime_root="/home/${deploy_user}/fl-workshop"
+  fi
 
   print_heading "Deployed application and dependency evidence"
   resolve_participant_workers

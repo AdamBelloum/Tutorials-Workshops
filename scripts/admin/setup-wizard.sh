@@ -305,8 +305,8 @@ collect_topology() {
   validate_identifier "$SSH_USER" ||
     die "Invalid SSH username: ${SSH_USER}"
 
-  [[ "$SSH_USER" == "adam" ]] ||
-    die "The current workshop roles require the Linux account adam."
+  [[ "$SSH_USER" != "root" ]] ||
+    die "Use a normal account with sudo rights: the workshop files are placed in /home/<user>."
 
   prompt_required ADMIN_USER "JupyterHub administrator username" "admin"
   validate_identifier "$ADMIN_USER" ||

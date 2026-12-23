@@ -5,8 +5,8 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=adam
-Group=adam
+User={{ deploy_user }}
+Group={{ deploy_user }}
 WorkingDirectory={{ fl_runtime_root }}/app/server
 Environment=PYTHONUNBUFFERED=1
 Environment=FLOWER_SERVER_HOST=0.0.0.0

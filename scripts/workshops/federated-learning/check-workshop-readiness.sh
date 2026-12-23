@@ -134,8 +134,12 @@ FLOWER_SERVER_ADDRESS="${FLOWER_SERVER_ADDRESS:-}"
 FLOWER_SERVER_HOST="${FLOWER_SERVER_HOST:-${SERVER_HOST:-}}"
 FLOWER_SERVER_PORT="${FLOWER_SERVER_PORT:-${SERVER_PORT:-8080}}"
 WORKSPACE_ROOT="${WORKSPACE_ROOT:-/workspace}"
-FLOWER_RUNTIME_ROOT="${FLOWER_RUNTIME_ROOT:-/home/adam/fl-workshop}"
-FLOWER_RUNTIME_PYTHON="${FLOWER_RUNTIME_PYTHON:-/home/adam/.venvs/fl-workshop/bin/python}"
+if ! DEPLOY_USER="$(deployment_user)"; then
+  DEPLOY_USER=""
+  fail "Could not determine the Linux account that runs the Flower server."
+fi
+FLOWER_RUNTIME_ROOT="${FLOWER_RUNTIME_ROOT:-/home/${DEPLOY_USER}/fl-workshop}"
+FLOWER_RUNTIME_PYTHON="${FLOWER_RUNTIME_PYTHON:-/home/${DEPLOY_USER}/.venvs/fl-workshop/bin/python}"
 FLOWER_SERVER_ENTRYPOINT="${FLOWER_SERVER_ENTRYPOINT:-${FLOWER_RUNTIME_ROOT}/app/server/server.py}"
 READINESS_UNIT="fl-workshop-readiness-probe"
 READINESS_PROBE_STARTED=false
@@ -589,8 +593,8 @@ systemctl reset-failed "${READINESS_UNIT}.service" 2>/dev/null || true
 
 systemd-run --quiet --collect --unit="${READINESS_UNIT}" \
   --property=Type=simple \
-  --property=User=adam \
-  --property=Group=adam \
+  --property=User=${DEPLOY_USER} \
+  --property=Group=${DEPLOY_USER} \
   --property=WorkingDirectory="${FLOWER_RUNTIME_ROOT}/app/server" \
   --setenv=PYTHONUNBUFFERED=1 \
   --setenv=FLOWER_SERVER_HOST=0.0.0.0 \

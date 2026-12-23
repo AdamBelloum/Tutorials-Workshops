@@ -42,7 +42,7 @@
 
 - name: Find obsolete rendered Flower Silo manifests
   ansible.builtin.find:
-    paths: /home/adam
+    paths: "/home/{{ deploy_user }}"
     patterns: "fl-client-silo-*.yml"
     file_type: file
   register: fl_legacy_silo_manifests

@@ -1,24 +1,34 @@
 ---
+- name: Require a normal Linux account for the Flower server
+  ansible.builtin.assert:
+    that:
+      - deploy_user is match('^[A-Za-z_][A-Za-z0-9_.-]*$')
+      - deploy_user != 'root'
+    fail_msg: >-
+      deploy_user must be a normal account with a folder in /home, not
+      '{{ deploy_user }}'. Set ansible_user in the inventory.
+    quiet: true
+
 - name: Ensure the Flower runtime directory exists
   ansible.builtin.file:
     path: "{{ fl_runtime_root }}"
     state: directory
-    owner: adam
-    group: adam
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
     mode: "0755"
 
 - name: Stage committed federated-learning application assets
   ansible.builtin.copy:
     src: "{{ fl_asset_root }}/"
     dest: "{{ fl_runtime_root }}/app/"
-    owner: adam
-    group: adam
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
     mode: preserve
     directory_mode: "0755"
 
 - name: Create a compatibility symlink to the repository-owned server
   ansible.builtin.file:
     src: "{{ fl_runtime_root }}/app/server/server.py"
-    dest: /home/adam/server.py
+    dest: "/home/{{ deploy_user }}/server.py"
     state: link
   when: not ansible_check_mode

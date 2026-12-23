@@ -1,3 +1,6 @@
 ---
-fl_runtime_root: "/home/adam/fl-workshop"
+# Linux account that owns the Flower files and runs the Flower server: the
+# account Ansible logs in with (inventory, else remote_user in ansible.cfg).
+deploy_user: "{{ ansible_user | default(lookup('ansible.builtin.config', 'DEFAULT_REMOTE_USER'), true) }}"
+fl_runtime_root: "/home/{{ deploy_user }}/fl-workshop"
 fl_asset_root: "{{ playbook_dir }}/../workshop_assets/federated-learning/runtime"
