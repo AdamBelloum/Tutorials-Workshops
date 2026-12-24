@@ -104,8 +104,8 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
     teachers make their own private repository.
 
     - How to make, give and grade an exam: see the [exam memo](exam-memo.md).
-    - After you make or change an exam: `./copy-files.sh save FOLDER`, then
-      commit and push.
+    - **Create exam** asks whether to copy the new exam there. For all exams at
+      once: `./copy-files.sh save FOLDER`. Then commit and push.
     - After a new clone of Tutorials-Workshops: `./copy-files.sh restore FOLDER`.
 
     Run these in the folder of the private repository. `FOLDER` is your folder of

@@ -17,6 +17,8 @@ ROOT_PROJECT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 BUILDER_SCRIPT="${SCRIPT_DIR}/build_exam.py"
 ASSETS_ROOT="${ROOT_PROJECT}/workshop_assets"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
+# Private repository for question lists, exams and answer models (optional).
+PRIVATE_REPO="${DIGITAFRICA_ASSESSMENTS_REPO:-$(dirname "${ROOT_PROJECT}")/Tutorials-Workshops-assessments}"
 SELECTED=""
 
 log()  { printf '%s\n' "$*"; }
@@ -133,6 +135,67 @@ intake_question_file() {
   log "Copied to: ${dest}"
 }
 
+# Print the answer model of a question list: the one with the same name, or
+# else the only one in the folder. Returns 1 if there is no clear match.
+find_answer_model() {
+  local adir="$1" stem="$2" f
+  local -a models=()
+  for f in "${adir}/${stem}_answer_model" "${adir}/${stem}_answer_model.md"; do
+    if [[ -f "${f}" ]]; then printf '%s\n' "${f}"; return 0; fi
+  done
+  mapfile -t models < <(find "${adir}" -maxdepth 1 -type f \
+    \( -name '*_answer_model' -o -name '*_answer_model.md' \) | sort)
+  (( ${#models[@]} == 1 )) || return 1
+  printf '%s\n' "${models[0]}"
+}
+
+# Last step of Create exam: offer to copy the question list, exam and answer
+# model to the private repository. Asks nothing if there is no such repository.
+# Never commits or pushes. The exam itself is already saved.
+offer_private_copy() {
+  local adir="$1" qfile="$2" exam="$3" model="" repo dest f target status
+  local -a files=("${qfile}" "${exam}")
+
+  if ! repo="$(cd "${PRIVATE_REPO}" 2>/dev/null && pwd -P)" ||
+     [[ ! -e "${repo}/.git" || ! -d "${repo}/workshop_assets" ]]; then
+    log "No private repository at ${PRIVATE_REPO}; exam not copied there."
+    return 0
+  fi
+  if [[ "${repo}/" == "$(cd "${ROOT_PROJECT}" && pwd -P)/"* ]]; then
+    err "The private repository must be outside ${ROOT_PROJECT}. Nothing was copied."
+    return 1
+  fi
+
+  model="$(find_answer_model "${adir}" "$(basename "${qfile%.*}")")" || model=""
+  dest="${repo}/${adir#"${ROOT_PROJECT}/"}"
+  log ""
+  log "Copy to the private repository:"
+  log "  question list : $(basename "${qfile}")"
+  log "  exam          : $(basename "${exam}")"
+  if [[ -n "${model}" ]]; then
+    log "  answer model  : $(basename "${model}")"
+    files+=("${model}")
+  else
+    log "  answer model  : not found, will NOT be copied"
+  fi
+  log "  to            : ${dest}"
+  confirm "Copy these files to the private repository?" ||
+    { log "Not copied to the private repository."; return 0; }
+
+  ( umask 077; mkdir -p "${dest}" ) || { err "Cannot create ${dest}"; return 1; }
+  for f in "${files[@]}"; do
+    target="${dest}/$(basename "${f}")"
+    if [[ ! -e "${target}" ]]; then status="copied"
+    elif cmp -s "${f}" "${target}"; then status="already the same"
+    else status="updated"; fi
+    cp -p -- "${f}" "${target}" || { err "Cannot copy to ${target}"; return 1; }
+    log "  ${status}: $(basename "${f}")"
+  done
+  log "Not committed yet. To store the files on GitHub:"
+  log "  cd ${repo} && git add -A && git status --short"
+  log "  git commit -m \"Update exams\" && git push"
+}
+
 cmd_generate() {
   local adir qfile stem out num_questions
   local -a qfiles=() build_args=()
@@ -183,7 +246,8 @@ cmd_generate() {
   "${PYTHON_BIN}" "${BUILDER_SCRIPT}" "${build_args[@]}"
   log "Generated: ${out}"
   log "Next: review ${out} manually. It is NOT verified answer-free beyond the generator's own checks."
-  log "Publishing is not implemented yet."
+  offer_private_copy "${adir}" "${qfile}" "${out}" ||
+    warn "The exam was created, but not all files were copied to the private repository."
 }
 
 # Discover workshop_assets/<workshop>/<module>/assessment directories and let the

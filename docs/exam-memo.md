@@ -12,7 +12,7 @@ or answers here.
 | 2 | Write the answer model | – | `<name>_answer_model` |
 | 3 | Check both files | – | |
 | 4 | Make the exam notebook | **1** Create exam | `<name>_exam.ipynb` |
-| 5 | Save in the private repository | – | |
+| 5 | Save in the private repository | asked at the end of **1** Create exam | copy of the three files |
 | 6 | Give the exam | **2** Publish exam | participants get the notebook |
 | 7 | Get the answers | **3** Collect submissions | `submissions/` |
 | 8 | Grade, then check every grade | **4** Grade exam | `summary.csv` and reports |
@@ -124,8 +124,15 @@ shows no answers.
 
 ### 5. Save it in your private repository
 
-See step 10 of [Once: install the platform](workshop-organiser-memo.md#once-install-the-platform)
-in the organiser memo.
+**Create exam** ends with the question *"Copy these files to the private
+repository?"*. Type `y` to copy the question list, the exam and the answer model;
+Enter means no. You still commit and push them yourself: the commands are shown.
+
+- You are asked only if the folder `Tutorials-Workshops-assessments` is next to your
+  folder of Tutorials-Workshops. For another place or name, set
+  `DIGITAFRICA_ASSESSMENTS_REPO` to its full path before you start the menu.
+- If you change the answer model later, create the exam again or use `copy-files.sh`:
+  see step 10 of [Once: install the platform](workshop-organiser-memo.md#once-install-the-platform).
 
 ## Give the exam
 
