@@ -68,7 +68,7 @@
       when: digitafrica_uninstall | default(false) | bool
 
 # ====================================================================
-# AUTOMATED HOST DEPLOYMENT: FLOWER SERVER ON MASTER NODE (ab-01)
+# AUTOMATED HOST DEPLOYMENT: FLOWER SERVER ON MASTER NODE
 # ====================================================================
 - name: Stage repository-owned Flower server source on the control plane
   hosts: tier1_server

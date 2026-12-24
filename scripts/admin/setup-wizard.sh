@@ -359,17 +359,19 @@ collect_topology() {
 }
 
 check_ssh_access() {
-  local host
+  local host ip
 
+  # Ansible connects to the IP address, so check that address and store its key.
   for host in "$CENTRAL_HOST" "${WORKER_HOSTS[@]}"; do
+    ip="$(resolve_ipv4 "$host")" || die "Cannot find the address of ${host}"
     printf 'Checking %s@%s ... ' "$SSH_USER" "$host"
     if ssh -o BatchMode=yes -o ConnectTimeout=10 \
       -o StrictHostKeyChecking=accept-new \
-      "${SSH_USER}@${host}" true; then
+      "${SSH_USER}@${ip}" true; then
       printf 'OK\n'
     else
       printf 'FAILED\n'
-      die "SSH key authentication failed for ${SSH_USER}@${host}"
+      die "SSH login failed for ${SSH_USER}@${host} (${ip}); see the message above"
     fi
   done
 }

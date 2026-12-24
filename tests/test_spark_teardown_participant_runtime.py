@@ -41,7 +41,7 @@ def participant(legacy=False):
         "SecurityOpt": ["no-new-privileges:true"], "Memory": 1073741824,
         "RestartPolicy": {"Name": "no"},
         "PortBindings": {
-            "2222/tcp": [{"HostIp": "145.100.135.172", "HostPort": "2222"}]
+            "2222/tcp": [{"HostIp": "192.0.2.11", "HostPort": "2222"}]
         },
     }
     client["NetworkSettings"]["Networks"][v.ACCESS_NETWORK] = {

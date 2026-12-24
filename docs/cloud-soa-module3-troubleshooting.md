@@ -55,7 +55,7 @@ Example for the recorded rehearsal host, **provided Compose publishes its servic
 ssh -N -o ExitOnForwardFailure=yes \
   -L 127.0.0.1:15000:127.0.0.1:5000 \
   -L 127.0.0.1:15001:127.0.0.1:5001 \
-  adam@ab-02.lab.uvalight.net
+  <user>@worker-1.example.org
 ```
 
 Run this in a separate terminal on the machine from which you will make the HTTP requests. Keep it running while testing.
@@ -124,7 +124,7 @@ The PersistentVolumeClaim requests `ReadWriteMany` (RWX), explicitly references 
 
 The supplied cluster inspection showed:
 
-- Three Ready k3s nodes: `ab-01`, `ab-02`, and `ab-03`.
+- Three Ready k3s nodes: `server`, `worker-1`, and `worker-2`.
 - One storage class: `local-path`.
 - Three existing bound volumes, all using `ReadWriteOnce` (RWO).
 - No provisioned RWX PV in that inspection.

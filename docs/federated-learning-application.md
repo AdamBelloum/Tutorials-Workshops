@@ -47,19 +47,19 @@ The roles install their own required operating-system and Kubernetes components.
 
 ## Inventory
 
-Configure `inventories/prod/hosts.ini` for the topology being deployed.
+Copy `inventories/prod/hosts.ini.example` to `inventories/prod/hosts.ini` and fill in your machines. Git ignores the copy.
 
 ```ini
 ### TIER 0 NODES ###
 ; [tier0]
-; digitafrica-edge-node0 ansible_host=10.64.45.176
+; digitafrica-edge-node0 ansible_host=192.0.2.10
 
 ### TIER 1 NODES ###
 [tier1_server]
-digitafrica-edge-node1 ansible_host=10.64.45.176
+digitafrica-edge-node1 ansible_host=192.0.2.10
 
 [tier1_agents]
-digitafrica-edge-node2 ansible_host=10.64.45.179
+digitafrica-edge-node2 ansible_host=192.0.2.11
 
 [all:vars]
 ansible_user=ubuntu
@@ -289,7 +289,7 @@ Let’s Encrypt requires:
 tier1:
   tls_mode: "none"
   jupyterhub:
-    jupyterhub_public_url: "http://10.64.45.176/jupyter"
+    jupyterhub_public_url: "http://192.0.2.10/jupyter"
 ```
 
 Use this only in controlled non-production environments. It is unsuitable for credentials, research data, or any sensitive traffic.

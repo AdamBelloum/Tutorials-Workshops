@@ -107,11 +107,11 @@ def self_test():
     class Tests(unittest.TestCase):
         def setUp(self):
             self.contents = {"login_key": b"fixture-key", "known_hosts":
-                b"[145.100.135.172]:2222 ssh-ed25519 aG9zdA==\n"}
+                b"[192.0.2.11]:2222 ssh-ed25519 aG9zdA==\n"}
             self.login = "ssh-ed25519 bG9naW4="
             self.evidence = dict(worker_node="worker.example", running_client_count=1,
                 managed_by="organiser", image=IMAGE, mounts_verified=True,
-                host="145.100.135.172", port=2222,
+                host="192.0.2.11", port=2222,
                 host_public="ssh-ed25519 aG9zdA==", authorized_public=self.login)
         def go(self, evidence=None):
             return bind(self.contents, self.login, evidence or self.evidence,
@@ -130,7 +130,7 @@ def self_test():
             for field, value in (
                 ("worker_node", "other.example"), ("running_client_count", 2),
                 ("managed_by", "other"), ("image", "other-image"),
-                ("mounts_verified", False), ("host", "145.100.135.241"),
+                ("mounts_verified", False), ("host", "192.0.2.12"),
                 ("port", 2223), ("host_public", "ssh-ed25519 b3RoZXI="),
                 ("authorized_public", "ssh-ed25519 b3RoZXI="),
                 ("authorized_public", self.login + "\n" + self.login),

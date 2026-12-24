@@ -47,19 +47,19 @@ The roles install their own required operating-system and Kubernetes components.
 
 ## Inventory
 
-Configure `inventories/prod/hosts.ini` for the topology being deployed.
+Copy `inventories/prod/hosts.ini.example` to `inventories/prod/hosts.ini` and fill in your machines. Git ignores the copy.
 
 ```ini
 ### TIER 0 NODES ###
 ; [tier0]
-; digitafrica-edge-node0 ansible_host=10.64.45.176
+; digitafrica-edge-node0 ansible_host=192.0.2.10
 
 ### TIER 1 NODES ###
 [tier1_server]
-digitafrica-edge-node1 ansible_host=10.64.45.176
+digitafrica-edge-node1 ansible_host=192.0.2.10
 
 [tier1_agents]
-digitafrica-edge-node2 ansible_host=10.64.45.179
+digitafrica-edge-node2 ansible_host=192.0.2.11
 
 [all:vars]
 ansible_user=ubuntu
@@ -74,6 +74,12 @@ Only populate the groups relevant to the deployment:
 - Tier-1 requires exactly one server host and may have one or more agents.
 
 `ansible_user` is the Linux account Ansible logs in with. It must be a normal account with sudo rights and a folder in `/home`, not `root`. The Flower server runs as this account and its files are placed in `/home/<ansible_user>/fl-workshop`. Without `ansible_user`, `remote_user` in `ansible.cfg` is used. Changing the account later does not move or remove the files of the previous one.
+
+The first connection to a new machine stores its SSH key. If a machine is reinstalled with the same address, SSH refuses it with "REMOTE HOST IDENTIFICATION HAS CHANGED". If you know it was reinstalled, remove the old key and try again:
+
+```bash
+ssh-keygen -R <ip-address>
+```
 
 The inventory aliases, node hostnames, and Tier-1 configuration must be consistent. A k3s node may display its operating-system hostname rather than its Ansible inventory alias.
 
@@ -305,7 +311,7 @@ Let’s Encrypt requires:
 tier1:
   tls_mode: "none"
   jupyterhub:
-    jupyterhub_public_url: "http://10.64.45.176/jupyter"
+    jupyterhub_public_url: "http://192.0.2.10/jupyter"
 ```
 
 Use this only in controlled non-production environments. It is unsuitable for credentials, research data, or any sensitive traffic.

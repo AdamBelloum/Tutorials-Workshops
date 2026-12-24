@@ -94,7 +94,7 @@ exit "$status"
                 self.assertFalse(any(call.startswith('run:') for call in calls))
 
     def test_groups_unknown_outside_and_patterns_rejected(self):
-        for host in ['', 'all\n','tier2_agents\n','workers\n','other-host\n','unknown\n','tier2-worker-*\n','tier2-worker-1,tier2-worker-2\n','145.100.135.172\n']:
+        for host in ['', 'all\n','tier2_agents\n','workers\n','other-host\n','unknown\n','tier2-worker-*\n','tier2-worker-1,tier2-worker-2\n','192.0.2.11\n']:
             with self.subTest(host=host):
                 result, calls = self.invoke('direct',host=host)
                 self.assertEqual(result.returncode,2,result.stderr)

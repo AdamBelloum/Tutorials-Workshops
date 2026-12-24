@@ -1,0 +1,19 @@
+# Copy this file to hosts.ini in the same folder and fill in your machines.
+# hosts.ini is ignored by Git. The addresses below are placeholders.
+
+### TIER 0 NODES ###
+[tier0]
+;digitafrica-edge-node0 ansible_host=192.0.2.10
+
+### TIER 1 NODES ###
+[tier1_server]
+digitafrica-edge-node1 ansible_host=192.0.2.10
+
+[tier1_agents]
+worker-1.example.org ansible_host=192.0.2.11
+worker-2.example.org ansible_host=192.0.2.12
+
+[all:vars]
+ansible_user=ubuntu
+ansible_become=true
+#ansible_ssh_common_args='-o ProxyJump=proxy@bastion.example.org'

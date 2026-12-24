@@ -4,7 +4,8 @@ __pycache__/
 *.py[cod]
 *.bak
 
-# Local deployment configuration; use all.yml.example after cloning.
+# Local deployment configuration; use the .example files after cloning.
+/inventories/prod/hosts.ini
 /inventories/prod/group_vars/all.yml
 /inventories/prod/group_vars/all.yml.original.tested
 

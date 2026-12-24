@@ -15,7 +15,7 @@ SPEC = importlib.util.spec_from_file_location(
 module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(module)
 
-BIND = "145.100.135.172"
+BIND = "192.0.2.11"
 NAT = (
     "-A POSTROUTING -s 172.29.0.2/32 -d 172.29.0.2/32 -p tcp -m tcp --dport 2222 -j MASQUERADE\n"
     f"-A DOCKER -d {BIND}/32 ! -i br-d617e7c53ba1 -p tcp -m tcp --dport 2222 "
@@ -44,7 +44,7 @@ class DestinationTests(unittest.TestCase):
 
     def test_other_bind_address_is_not_matched(self):
         with self.assertRaises(ValueError):
-            module.parse_dnat_destination(NAT, "145.100.135.241")
+            module.parse_dnat_destination(NAT, "192.0.2.12")
 
     def test_conflicting_destinations_are_rejected(self):
         other = NAT.replace("172.29.0.2:2222", "172.28.0.4:2222").splitlines()[1]

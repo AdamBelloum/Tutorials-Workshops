@@ -89,7 +89,7 @@ class AdapterTests(unittest.TestCase):
             'spark-livy-access': {
                 'image': adapter.PARTICIPANT_IMAGE,
                 'depends_on': {'spark-livy': {'condition': 'service_started'}},
-                'ports': ['145.100.135.172:2222:2222'],
+                'ports': ['192.0.2.11:2222:2222'],
             },
         }
         original = json.dumps({'services': services}, sort_keys=True)

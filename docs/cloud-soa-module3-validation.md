@@ -10,7 +10,7 @@ The working tree contains uncommitted integration changes; these results
 must not be interpreted as validation of a clean, committed release.
 
 Control shell: `fs2`.
-Compose rehearsal host: `ab-02.lab.uvalight.net` (x86_64).
+Compose rehearsal host: `worker-1.example.org` (x86_64).
 
 Track names are as recorded at that HEAD. The "advanced" TODO track described
 below has since been renamed `intermediate`, and a new `advanced` track (the
@@ -44,7 +44,7 @@ PASS at recorded HEAD:
 ## Kubernetes prerequisite inspection
 
 Read-only inspection used `/etc/rancher/k3s/k3s.yaml`, context `default`,
-on `ab-01.lab.uvalight.net`.
+on `server.example.org`.
 All three nodes were Ready on k3s `v1.30.4+k3s1`.
 Only local-path storage and three bound RWO PVs were observed.
 Neither worker had an active NFS server or readable configured exports.

@@ -60,12 +60,12 @@ These values were observed during this incident. Re-discover them for a new coho
 | Notebook container | `notebook` |
 | Launcher | `/home/jovyan/Big-Data/Spark/spark_direct_submit.py` |
 | Assigned worker alias | `tier2-worker-1` |
-| Assigned Kubernetes node / worker FQDN | `ab-02.lab.uvalight.net` |
-| SSH public endpoint | `145.100.135.172:2222` |
+| Assigned Kubernetes node / worker FQDN | `worker-1.example.org` |
+| SSH public endpoint | `192.0.2.11:2222` |
 | Spark client container | `digitafrica-spark-spark-client-1` |
 | Pilot NetworkPolicy | `spark-direct-group-01-pilot` |
 
-The second worker, `tier2-worker-2`, resolved to `ab-03.lab.uvalight.net`.
+The second worker, `tier2-worker-2`, resolved to `worker-2.example.org`.
 
 ## 4. Findings and resolution
 
@@ -101,7 +101,7 @@ Do not change ownership solely because the group differs from an assumed `1000:1
 The first remote environment check failed with:
 
 ```text
-SSH/SFTP failed: [Errno None] Unable to connect to port 2222 on 145.100.135.172
+SSH/SFTP failed: [Errno None] Unable to connect to port 2222 on 192.0.2.11
 ```
 
 This failure occurred before the SSH connection could progress to host-key verification or client authentication. It was not evidence of a wrong private key.
@@ -111,7 +111,7 @@ This failure occurred before the SSH connection could progress to host-key verif
 Docker showed the client running and publishing:
 
 ```text
-145.100.135.172:2222->2222/tcp
+192.0.2.11:2222->2222/tcp
 ```
 
 The worker host had a listener on that address. A worker-local TCP probe returned:
@@ -142,7 +142,7 @@ spark-private: 172.26.0.4
 Docker's NAT rule confirmed the actual destination:
 
 ```text
--A DOCKER -d 145.100.135.172/32 ! -i br-3d8e6e69fbf1 -p tcp -m tcp --dport 2222 -j DNAT --to-destination 172.27.0.2:2222
+-A DOCKER -d 192.0.2.11/32 ! -i br-3d8e6e69fbf1 -p tcp -m tcp --dport 2222 -j DNAT --to-destination 172.27.0.2:2222
 ```
 
 NetworkPolicy allow rules are additive. The pilot policy did not override the general public-address allowance; it supplied a narrow allowance for the private translated destination. In this deployment, correcting that allowance resolved the failure, consistent with policy enforcement on the post-DNAT path. NAT and policy evaluation order should not be assumed identical across all networking implementations.
@@ -242,7 +242,7 @@ Verify that the client is running and that the published address and port match 
 ```bash
 ansible -v -i inventories/workshop/tier2/hosts.ini tier2-worker-1 \
   -b -m ansible.builtin.command \
-  -a 'python3 -c "import socket; s=socket.create_connection((\"145.100.135.172\", 2222), timeout=5); s.settimeout(5); print(\"SSH banner:\", repr(s.recv(256))); s.close()"'
+  -a 'python3 -c "import socket; s=socket.create_connection((\"192.0.2.11\", 2222), timeout=5); s.settimeout(5); print(\"SSH banner:\", repr(s.recv(256))); s.close()"'
 ```
 
 A banner proves that the worker-local TCP endpoint serves SSH. It does not authenticate the server or the client and does not alter trust. If this succeeds but pod access fails, investigate the pod-to-endpoint network path.

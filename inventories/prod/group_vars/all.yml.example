@@ -38,7 +38,7 @@ tier1:
     jupyter_nodeport: 30888
     jupyterhub_http_port: 8000
     jupyterhub_admin_users: ["admin"]
-    jupyterhub_public_url: "https://145.100.135.209/jupyter"
+    jupyterhub_public_url: "https://192.0.2.10/jupyter"
     storage_class: "local-path"   # switch to your NFS class (e.g. nfs-client) for multi-node freedom
     # Only for oidc_enabled: false. Local files, normally made by setup-wizard.sh.
     # jupyterhub_participant_password_file: "/path/to/participant.password"  # 12 characters or more
@@ -60,7 +60,7 @@ tier1:
 # claim, including exactly one of group_01 through group_N.
 oidc:
   oidc_enabled: false
-  oidc_issuer_url: "https://ab-01.lab.uvalight.net/keycloak/realms/<portal-managed-realm>"
+  oidc_issuer_url: "https://server.example.org/keycloak/realms/<portal-managed-realm>"
   oidc_client_id: "<portal-managed-jupyterhub-client-id>"
   oidc_client_secret: "<set-only-in-local-all.yml>"
   oidc_scope:
