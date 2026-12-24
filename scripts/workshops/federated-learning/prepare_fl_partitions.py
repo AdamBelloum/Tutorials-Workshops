@@ -153,7 +153,7 @@ source = data_root / "source" / "train.csv"
 if not source.is_file():
     raise SystemExit(
         f"Canonical source CSV not found: {source}. "
-        "Run the organiser data-preparation step first."
+        "Create it with scripts/workshops/federated-learning/create_fl_source.py."
     )
 
 strategy_name = (

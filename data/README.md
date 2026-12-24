@@ -31,9 +31,21 @@ not committed.
 
 ## Source, citation, and terms
 
-The configured source is the
-[Kaggle Cassava Leaf Disease Classification competition](https://www.kaggle.com/competitions/cassava-leaf-disease-classification/data),
-which originates from the iCassava 2019 challenge.
+The source is the training set of the iCassava 2019 challenge: 5,656 photos of
+cassava leaves in five classes. The
+[public dataset file](https://storage.googleapis.com/emcassavadata/cassavaleafdata.zip)
+(1.3 GB) contains only photos. To create `source/train.csv` from its list of file
+names, without downloading the photos, run:
+
+```bash
+scripts/workshops/federated-learning/create_fl_source.py
+```
+
+The script never changes an existing `train.csv`. The label is the folder of the
+photo: `cbb` 0, `cbsd` 1, `cgm` 2, `cmd` 3, `healthy` 4.
+
+See also the [challenge page](https://www.kaggle.com/c/cassava-disease/overview)
+and [TensorFlow Datasets](https://www.tensorflow.org/datasets/catalog/cassava).
 
 Recommended academic citation:
 
@@ -43,7 +55,7 @@ Recommended academic citation:
 
 This repository must **not** represent the source images or metadata as
 CC0-licensed. Use, access, and any redistribution remain subject to the
-applicable Kaggle competition terms and any required permissions. Confirm
+terms of the challenge and any required permissions. Confirm
 those terms before publishing or distributing prepared metadata outside the
 authorised workshop context.
 

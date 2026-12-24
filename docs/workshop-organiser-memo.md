@@ -78,12 +78,25 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
 7. Create the JupyterHub administrator in Keycloak. This is optional, but useful
    to help participants: see
    [the steps](infrastructure-deployment.md#create-the-jupyterhub-administrator-in-keycloak).
-8. Only for Federated Learning: put the data file in `data/source/train.csv`. It
-   is not in the repository. It needs the columns `image` and `label`; see
-   [data/README.md](../data/README.md).
-9. Save a copy of these files in a safe place. They are not in Git, and some
-   contain passwords: `secrets/`, `inventories/workshop/`,
-   `scripts/workshops/workshop-release.env` and `data/source/`.
+8. Only for Federated Learning: create the data file. It is not in the
+   repository; see [data/README.md](../data/README.md).
+
+   ```bash
+   scripts/workshops/federated-learning/create_fl_source.py
+   ```
+
+9. Make a backup of the files that are not in Git, and repeat this after you
+   create an exam. A new clone of the repository does not contain them:
+
+   ```bash
+   (umask 077; tar czf ~/edge-ai-backup.tgz secrets inventories/workshop \
+     scripts/workshops/workshop-release.env \
+     $(find data workshop_assets -type d \( -name source -o -name assessment \)))
+   ```
+
+   The backup contains passwords, your settings, the exam questions and the answer
+   models. Keep it in a safe place outside the admin machine, and never put it in
+   Git.
 
 ## Before you start
 
