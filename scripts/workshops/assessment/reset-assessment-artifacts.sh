@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Warn about collected assessment submissions left after a workshop reset and,
 # only on explicit confirmation, remove them.
-# Scope: <workshop>/<module>/assessment/submissions/*.ipynb and the recorded
+# Scope: <workshop>/<module>/assessment/submissions/[<exam>/]*.ipynb and the recorded
 # answers beside them, *.ipynb.state.json (regular files).
 # Never touches exams, questions, solutions, ConfigMaps, volumes or workers.
 # Exit: 0 clean/removed, 1 error, 2 submissions remain (declined/no terminal).
@@ -12,7 +12,7 @@ assets="${ASSESSMENT_ASSETS_DIR:-$(cd "$here/../../.." && pwd -P)/workshop_asset
 [[ -d $assets ]] || { echo "ERROR: $assets not found; submissions not checked." >&2; exit 1; }
 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
-find -P "$assets" -mindepth 5 -maxdepth 5 -type f \
+find -P "$assets" -mindepth 5 -maxdepth 6 -type f \
      \( -name '*.ipynb' -o -name '*.ipynb.state.json' \) \
      -path '*/assessment/submissions/*' -print0 | sort -z >"$tmp" \
   || { echo "ERROR: search failed; submissions not checked." >&2; exit 1; }
@@ -45,5 +45,9 @@ for f in "${files[@]}"; do
     failed=$((failed + 1))
   fi
 done
+# Remove the exam folders that are empty now; rmdir keeps any other.
+find -P "$assets" -mindepth 5 -maxdepth 5 -type d -path '*/assessment/submissions/*' \
+  -exec rmdir --ignore-fail-on-non-empty -- {} + ||
+  echo "Could not remove an empty exam folder." >&2
 echo "Removed $removed file(s); $failed failed."
 ((failed == 0)) || exit 1

@@ -14,7 +14,7 @@ or answers here.
 | 4 | Make the exam notebook | **1** Create exam | `<name>_exam.ipynb` |
 | 5 | Save in the private repository | asked at the end of **1** Create exam | copy of the three files |
 | 6 | Give the exam | **2** Publish exam | participants get the notebook |
-| 7 | Get the answers | **3** Collect submissions | `submissions/` |
+| 7 | Get the answers | **3** Collect submissions | `submissions/<name>/` |
 | 8 | Grade, then check every grade | **4** Grade exam | `summary.csv` and reports |
 | 9 | Issue badges | **5** Create badge | `badge_issue_<time>.csv` |
 | 10 | Send thank-you emails | **6** Send thanks | |
@@ -36,14 +36,15 @@ scripts/workshops/organizer-main.sh
 ```text
 workshop_assets/<workshop>/<module>/assessment/
     <name>.yaml              question list, you write it
-    <name>_answer_model      answer model, you write it: no .md at the end
+    <name>_answer_model      answer model, you write it: same name, no .md at the end
     <name>_exam.ipynb        made by "Create exam"
-    submissions/             made by "Collect submissions"
+    submissions/<name>/      made by "Collect submissions"
 ```
 
 - Use only letters, digits, `.`, `_` and `-` in file names.
-- **One exam per module folder.** Grading stops if there is more than one file that
-  ends in `_answer_model`, and it grades everything in `submissions/` with that file.
+- **Use the same `<name>` for all files of one exam**, and do not rename the exam
+  notebook. A module can then have more than one exam. If the names differ, grading
+  works only when the folder has one exam and one answer model.
 - The menu finds only folders with both a workshop and a module, such as
   `introduction-to-ai/module2-foundations-of-ml/assessment/`.
 
@@ -158,7 +159,7 @@ Enter means no. You still commit and push them yourself: the commands are shown.
 
 7. **3** Collect submissions, after everybody has submitted. You can repeat it.
    **Always do this before a reset:** the reset deletes the participants' files.
-8. **4** Grade exam. The reports are in `~/assessment-reports/<workshop>_<module>_<time>/`.
+8. **4** Grade exam. The reports are in `~/assessment-reports/<workshop>_<module>_<name>_<time>/`.
    Open `summary.csv` and check every row:
    - `PASS`: at least half of the questions are correct. Points do not count for this.
    - `PENDING REVIEW`: the script could not grade something, for example a question
@@ -190,7 +191,7 @@ explains how to find the ids. Each badge uses one credit of your BADGES.ninja ac
 
 - **Federated Learning:** its exam cannot be given or graded from the menu, because
   this workshop has no modules.
-- **Two exams in one module** cannot be graded from the menu: see
-  [Where the files go](#where-the-files-go).
+- **An older exam notebook** (no `template_name` in its first cell) cannot be started when the
+  participant's `assessment` folder holds another exam too. Create it again.
 - The complete process has been tested with made-up submissions, not yet with a real
   exam. Do a full trial with one group before the exam day.

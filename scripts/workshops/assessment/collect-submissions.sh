@@ -8,7 +8,7 @@ Usage: collect-submissions.sh
 
 Interactively select a workshop/module exam, then collect the latest harvested
 notebook of every participant (per group) from the worker VMs into:
-  workshop_assets/<workshop>/<module-dir>/assessment/submissions/
+  workshop_assets/<workshop>/<module-dir>/assessment/submissions/<exam>/
   <group>_<workshop>_<module-dir>_<person>_<YYYYMMDD>.ipynb   (date is UTC)
 <person> is the name slug from the participant's personal exam copy. Exams
 without personal copies (older exams) are collected per group, without <person>.
@@ -152,7 +152,8 @@ if (( ${#same_name[@]} != 1 )); then
   exit 1
 fi
 
-dest="$assets_root/$workshop/$module_dir/assessment/submissions"
+# One folder per exam: file names do not say which exam a submission belongs to.
+dest="$assets_root/$workshop/$module_dir/assessment/submissions/${exam_stem%_exam}"
 printf '%s\n' \
   "Workshop:     $workshop" \
   "Module:       $module_dir" \

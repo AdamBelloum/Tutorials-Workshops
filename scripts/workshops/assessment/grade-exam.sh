@@ -8,14 +8,14 @@ Usage: grade-exam.sh
 
 Interactively select a workshop/module exam, then grade the collected
 submissions in
-  workshop_assets/<workshop>/<module-dir>/assessment/submissions/
-against the answer model in
-  workshop_assets/<workshop>/<module-dir>/assessment/<name>_answer_model
-(exactly one file matching *_answer_model must exist; *.bak-* files are ignored).
+  workshop_assets/<workshop>/<module-dir>/assessment/submissions/<exam>/
+against the answer model with the same name as the exam:
+  <exam>_exam.ipynb  ->  <exam>_answer_model
+Another name is accepted only if the folder has one exam and one answer model.
 
 Private reports (summary.csv and per-participant reports) are written to a NEW
 directory outside the repository and outside the submissions folder:
-  ${DIGITAFRICA_ASSESSMENT_REPORTS_DIR:-$HOME/assessment-reports}/<workshop>_<module-dir>_<UTC>/
+  ${DIGITAFRICA_ASSESSMENT_REPORTS_DIR:-$HOME/assessment-reports}/<workshop>_<module-dir>_<exam>_<UTC>/
 The reports contain participant names and e-mail addresses. Never commit them.
 
 Inputs are only read. Run "Collect submissions" first.
@@ -105,9 +105,10 @@ relative="${exam_path#"$assets_root"/}"
 }
 workshop="${BASH_REMATCH[1]}"
 module_dir="${BASH_REMATCH[2]}"
+exam_name="${BASH_REMATCH[3]}"
 
 assessment_dir="$assets_root/$workshop/$module_dir/assessment"
-harvest="$assessment_dir/submissions"
+harvest="$assessment_dir/submissions/$exam_name"
 
 [[ -d "$harvest" && ! -L "$harvest" ]] || {
   printf 'ERROR: No submissions folder: %s\nRun "Collect submissions" first. Nothing was graded.\n' \
@@ -120,15 +121,21 @@ if (( ${#submissions[@]} == 0 )); then
   exit 1
 fi
 
-mapfile -t models < <(find "$assessment_dir" -maxdepth 1 -type f -name '*_answer_model' -print)
-if (( ${#models[@]} != 1 )); then
-  printf 'ERROR: Expected exactly one *_answer_model file in %s; found %s.\n' \
-    "$assessment_dir" "${#models[@]}" >&2
-  (( ${#models[@]} > 0 )) && printf '  %s\n' "${models[@]}" >&2
-  printf 'Nothing was graded.\n' >&2
-  exit 1
+model="$assessment_dir/${exam_name}_answer_model"
+if [[ ! -f "$model" ]]; then
+  # With one exam and one answer model in the folder, they belong together.
+  # Never guess with more: two exams can use the same question names.
+  mapfile -t models < <(find "$assessment_dir" -maxdepth 1 -type f -name '*_answer_model' -print)
+  mapfile -t exams < <(find "$assessment_dir" -maxdepth 1 -type f -name '*_exam.ipynb' -print)
+  if (( ${#models[@]} != 1 || ${#exams[@]} != 1 )); then
+    printf 'ERROR: No answer model for this exam. Expected: %s\n' "$model" >&2
+    printf 'Found %s answer model(s) and %s exam(s) in this folder:\n' "${#models[@]}" "${#exams[@]}" >&2
+    printf '  %s\n' "${models[@]##*/}" "${exams[@]##*/}" >&2
+    printf 'Nothing was graded.\n' >&2
+    exit 1
+  fi
+  model="${models[0]}"
 fi
-model="${models[0]}"
 
 reports_root="${DIGITAFRICA_ASSESSMENT_REPORTS_DIR:-$HOME/assessment-reports}"
 [[ "$reports_root" == /* ]] || {
@@ -143,11 +150,12 @@ case "$reports_root/" in
 esac
 # Private because of the umask above, including any parent folders made here.
 mkdir -p -- "$reports_root"
-out_dir="$reports_root/${workshop}_${module_dir}_$(date -u +%Y%m%dT%H%M%SZ)"
+out_dir="$reports_root/${workshop}_${module_dir}_${exam_name}_$(date -u +%Y%m%dT%H%M%SZ)"
 
 printf '%s\n' \
   "Workshop:     $workshop" \
   "Module:       $module_dir" \
+  "Exam:         $exam_name" \
   "Answer model: ${model#"$repository_root"/}" \
   "Submissions:  ${harvest#"$repository_root"/} (${#submissions[@]} notebook(s))" \
   "Reports:      $out_dir" \

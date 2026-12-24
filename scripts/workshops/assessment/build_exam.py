@@ -337,6 +337,9 @@ def _setup_cell(config: Dict[str, Any]) -> Any:
     """)
     tags = ["assessment-setup"]
     if config.get("individual_copies", True):
+        # Name this notebook, because the folder may hold more than one exam.
+        template = config.get("template_name")
+        template_line = f"template_name={template!r}," if template else "template_name=None,"
         # Group workshops: each person works in a personal copy of this template.
         source = textwrap.dedent(f"""\
             # ══════════════════════════════════════════════════════════════
@@ -354,6 +357,7 @@ def _setup_cell(config: Dict[str, Any]) -> Any:
 
             _session = None
             create_individual_copy(
+                {template_line}
                 scripts_dir=_SCRIPTS_DIR,
                 duration_minutes={duration},
                 mode={mode!r},
@@ -879,7 +883,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif args.seed is not None:
         warn("--seed has no effect without --num-questions.")
 
-    nb = build_notebook(defn, config)
+    out_path = pathlib.Path(args.output) if args.output else input_path.with_suffix(".ipynb")
+    nb = build_notebook(defn, dict(config, template_name=out_path.name))
 
     problems = _verify_notebook(nb)
     if problems:
@@ -888,12 +893,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"  • {p}", file=sys.stderr)
         return 1
 
-    # ── 5. Determine output path ─────────────────────────────────────────────
-    if args.output:
-        out_path = pathlib.Path(args.output)
-    else:
-        out_path = input_path.with_suffix(".ipynb")
-
+    # ── 5. Write the notebook ────────────────────────────────────────────────
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     nbformat.write(nb, str(out_path))

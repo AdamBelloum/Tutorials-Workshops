@@ -379,7 +379,7 @@ cmd_select_exam() {
   else
     [[ -t 0 ]] || { err "Several exams exist; an interactive terminal is required to select one."; return 2; }
     log "Several exams found in ${exams_dir}:"
-    select_item "Select the exam to publish" "${exams[@]}" || { log "Selection cancelled."; return 1; }
+    select_item "Select the exam" "${exams[@]}" || { log "Selection cancelled."; return 1; }
   fi
 
   printf '%s\n' "${SELECTED}" > "${result_file}"

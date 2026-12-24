@@ -18,9 +18,13 @@ class AssessmentResetTests(unittest.TestCase):
         assessment = self.assets / "cloud/module1/assessment"
         self.remove = [assessment / "submissions/a.ipynb",
                        assessment / "submissions/a.ipynb.state.json",
-                       assessment / "submissions/left-behind.ipynb.state.json"]
+                       assessment / "submissions/left-behind.ipynb.state.json",
+                       assessment / "submissions/quiz_a/a.ipynb",
+                       assessment / "submissions/quiz_a/a.ipynb.state.json"]
+        self.empty = assessment / "submissions/quiz_a"
         self.keep = [assessment / "submissions/other.state.json",
                      assessment / "submissions/notes.txt",
+                     assessment / "submissions/quiz_b/notes.txt",
                      assessment / "exam.ipynb", assessment / "exam.ipynb.state.json",
                      assessment / "tmp/old.ipynb.state.json"]
         for path in self.remove + self.keep:
@@ -48,6 +52,7 @@ class AssessmentResetTests(unittest.TestCase):
         result = self.run_script("y")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.existing(self.remove), [])
+        self.assertFalse(self.empty.exists())
         self.assertEqual(self.existing(self.keep), self.keep)
 
     def test_nothing_is_removed_without_confirmation(self):
@@ -59,7 +64,7 @@ class AssessmentResetTests(unittest.TestCase):
                 self.assertEqual(self.existing(self.remove), self.remove)
 
     def test_only_a_left_behind_answer_file_is_still_reported(self):
-        for path in self.remove[:2]:
+        for path in self.remove[:2] + self.remove[3:]:
             path.unlink()
         result = self.run_script()
         self.assertEqual(result.returncode, 2, result.stdout)

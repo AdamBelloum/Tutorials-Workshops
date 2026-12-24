@@ -361,11 +361,18 @@ def place_state(dest, nb_name, cand, warnings):
 
 
 def prepare_dest(dest):
+    parent = os.path.dirname(dest)  # submissions/; the assessment directory must exist
+    if os.path.lexists(parent):
+        if not stat.S_ISDIR(os.lstat(parent).st_mode):
+            sys.exit("ERROR: submissions is not a plain directory: %s" % parent)
+    else:
+        os.mkdir(parent, 0o700)
+    os.chmod(parent, 0o700)
     if os.path.lexists(dest):
         if not stat.S_ISDIR(os.lstat(dest).st_mode):
             sys.exit("ERROR: destination is not a plain directory: %s" % dest)
     else:
-        os.mkdir(dest, 0o700)  # parent (the assessment directory) must already exist
+        os.mkdir(dest, 0o700)
     os.chmod(dest, 0o700)
 
 
@@ -383,8 +390,10 @@ def main():
     if not WORKSHOP_RE.match(args.workshop) or not MODULE_RE.match(args.module_dir):
         sys.exit("ERROR: invalid --workshop or --module-dir")
     dest = os.path.abspath(args.dest)
-    if not dest.endswith("/assessment/submissions") or not os.path.isdir(os.path.dirname(dest)):
-        sys.exit("ERROR: --dest must be <module>/assessment/submissions under an existing assessment directory")
+    submissions, exam = os.path.split(dest)
+    if not (submissions.endswith("/assessment/submissions") and MODULE_RE.match(exam)
+            and os.path.isdir(os.path.dirname(submissions))):
+        sys.exit("ERROR: --dest must be <module>/assessment/submissions/<exam> under an existing assessment directory")
     if os.path.islink(args.staging) or not os.path.isdir(args.staging):
         sys.exit("ERROR: staging directory missing or a symlink")
 
