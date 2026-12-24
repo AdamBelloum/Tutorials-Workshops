@@ -38,3 +38,14 @@ workshop_assets/**/assessment/*answer_model*
 
 # Workshop assessment material (questions, notebooks, answer models): private, never commit.
 workshop_assets/**/assessment/
+
+# Exam files saved next to the assessment scripts: private, never commit.
+# Only the two example files belong in Git.
+scripts/workshops/assessment/**/*.yaml
+scripts/workshops/assessment/**/*.yml
+scripts/workshops/assessment/**/*.ipynb
+scripts/workshops/assessment/**/*.json
+scripts/workshops/assessment/**/*.csv
+scripts/workshops/assessment/**/*answer[-_]model*
+!scripts/workshops/assessment/examples/assessment_config.json
+!scripts/workshops/assessment/examples/assessment_definition.yaml
