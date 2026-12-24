@@ -7,6 +7,7 @@
 #   assessment-manager.sh generate-menu                   (interactive; select module, then generate)
 #   assessment-manager.sh publish  <workshop> <module>   (not implemented yet)
 #   assessment-manager.sh publish-menu                    (interactive; discovery only)
+#   assessment-manager.sh exam-time <exam.ipynb>          (interactive; keep or change the time limit)
 #
 # Example: assessment-manager.sh generate cloud-computing-soa module1
 # Assessment folder: workshop_assets/<workshop>/<module>-*/assessment/
@@ -15,6 +16,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_PROJECT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 BUILDER_SCRIPT="${SCRIPT_DIR}/build_exam.py"
+EXAM_TIME_SCRIPT="${SCRIPT_DIR}/exam_time.py"
 ASSETS_ROOT="${ROOT_PROJECT}/workshop_assets"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 # Private repository for question lists, exams and answer models (optional).
@@ -135,6 +137,26 @@ intake_question_file() {
   log "Copied to: ${dest}"
 }
 
+# Ask for the time limit of an exam notebook; Enter keeps the current one.
+cmd_exam_time() {
+  local exam="$1" current label minutes
+  current="$("${PYTHON_BIN}" "${EXAM_TIME_SCRIPT}" "${exam}")" || return 1
+  if [[ "${current}" == 0 ]]; then label="no limit"; else label="${current} minutes"; fi
+
+  while true; do
+    read -rp "Time limit in minutes (Enter = keep ${label}, 0 = no limit): " minutes || return 1
+    [[ -n "${minutes}" ]] || minutes="${current}"
+    [[ "${minutes}" =~ ^[0-9]{1,3}$ ]] && (( 10#${minutes} <= 600 )) && break
+    echo "Enter a number of minutes from 0 to 600."
+  done
+  minutes=$((10#${minutes}))
+
+  if (( minutes != current )); then
+    "${PYTHON_BIN}" "${EXAM_TIME_SCRIPT}" "${exam}" --minutes "${minutes}" || return 1
+  fi
+  if (( minutes == 0 )); then log "Time limit: none"; else log "Time limit: ${minutes} minutes"; fi
+}
+
 # Print the answer model of a question list: the one with the same name, or
 # else the only one in the folder. Returns 1 if there is no clear match.
 find_answer_model() {
@@ -245,6 +267,7 @@ cmd_generate() {
 
   "${PYTHON_BIN}" "${BUILDER_SCRIPT}" "${build_args[@]}"
   log "Generated: ${out}"
+  cmd_exam_time "${out}" || warn "Time limit not changed. You can still set it in Publish exam."
   log "Next: review ${out} manually. It is NOT verified answer-free beyond the generator's own checks."
   offer_private_copy "${adir}" "${qfile}" "${out}" ||
     warn "The exam was created, but not all files were copied to the private repository."
@@ -363,7 +386,7 @@ cmd_select_exam() {
 }
 
 usage() {
-  sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {
@@ -372,7 +395,7 @@ main() {
     publish-menu|generate-menu)
       [[ $# -eq 1 ]] || { usage >&2; return 2; }
       ;;
-    select-exam)
+    select-exam|exam-time)
       [[ $# -eq 2 ]] || { usage >&2; return 2; }
       ;;
     list|generate|publish)
@@ -387,6 +410,7 @@ main() {
     generate-menu) cmd_generate_menu ;;
     publish-menu) cmd_publish_menu ;;
     select-exam) cmd_select_exam "$2" ;;
+    exam-time) cmd_exam_time "$2" ;;
     publish)  err "publish is not implemented yet."; return 2 ;;
   esac
 }

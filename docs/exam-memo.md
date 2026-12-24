@@ -75,6 +75,8 @@ questions:
     max_runs: 2
 ```
 
+- `duration_minutes` is only the suggested time: you choose the time when you create
+  and when you publish the exam.
 - Every `id` occurs only once. Use `qa1`, `qa2` ... for multiple choice, `c1` ... for
   code, `oq1` ... for fill in the blanks (`cloze`), and `m1_...` for text.
 - Do not use `open_question`: it is not graded automatically.
@@ -119,8 +121,8 @@ answers in the two files:** check that yourself.
 ### 4. Create the exam notebook
 
 Menu **4** Assessment > **1** Create exam. Choose the module and the question list,
-and how many questions to include (empty = all). Open the notebook and check that it
-shows no answers.
+how many questions to include (empty = all) and the time limit in minutes (Enter keeps
+the time shown, `0` = no limit). Open the notebook and check that it shows no answers.
 
 ### 5. Save it in your private repository
 
@@ -137,7 +139,9 @@ Enter means no. You still commit and push them yourself: the commands are shown.
 ## Give the exam
 
 6. The workshop of this exam must be published and active. Then:
-   1. **2** Publish exam. It asks you to confirm that the notebook has no answers.
+   1. **2** Publish exam. It asks for the time limit again, so you can still change it,
+      and asks you to confirm that the notebook has no answers. Participants who already
+      have this exam in their folder keep the old time.
    2. Participants get the exam **when their server starts**. If it is running:
       **File > Hub Control Panel > Stop My Server**, then **Start My Server**.
    3. Test it first as one group. Everything you submit in a test is collected too.

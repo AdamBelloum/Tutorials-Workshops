@@ -15,6 +15,8 @@ BUILDER = """import sys
 if "--output" in sys.argv:
     open(sys.argv[sys.argv.index("--output") + 1], "w").write("exam")
 """
+# Stands in for exam_time.py: the exam has a limit of 30 minutes.
+EXAM_TIME = "print(30)"
 
 
 class PrivateCopyTests(unittest.TestCase):
@@ -31,6 +33,7 @@ class PrivateCopyTests(unittest.TestCase):
         script.parent.mkdir(parents=True)
         shutil.copy(ROOT / SCRIPT, script)
         (script.parent / "build_exam.py").write_text(BUILDER)
+        (script.parent / "exam_time.py").write_text(EXAM_TIME)
         (self.private / ".git").mkdir(parents=True)
         (self.private / "workshop_assets").mkdir()
         (self.source / "quiz.yaml").write_text("questions")
@@ -40,10 +43,10 @@ class PrivateCopyTests(unittest.TestCase):
         environment = {k: v for k, v in os.environ.items()
                        if k != "DIGITAFRICA_ASSESSMENTS_REPO"}
         environment.update(extra)
-        # question list 1, all questions, then the answer about the copy
+        # question list 1, all questions, keep the time, then the answer about the copy
         return subprocess.run(
             ["bash", str(self.public / SCRIPT), "generate", "cloud", "module1"],
-            input="1\n\n" + answer, env=environment, stdout=subprocess.PIPE,
+            input="1\n\n\n" + answer, env=environment, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, timeout=20)
 
     def names(self):

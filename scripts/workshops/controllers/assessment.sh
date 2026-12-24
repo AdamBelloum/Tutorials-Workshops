@@ -168,6 +168,11 @@ assessment_controller_publish_exam_run() {
     printf 'Unsafe notebook name. Nothing was published: %s\n' "$notebook_name" >&2
     return 1
   fi
+  # Before the size and checksum below: a new time limit changes the file.
+  if ! assessment_controller_run_manager exam-time "$exam_path"; then
+    printf 'Could not read or set the time limit. Nothing was published.\n' >&2
+    return 1
+  fi
   size_bytes="$(wc -c < "$exam_path")" || return 1
   size_bytes="${size_bytes//[[:space:]]/}"
   if [[ ! "$size_bytes" =~ ^[0-9]+$ ]] || (( size_bytes < 1 || size_bytes > 100000 )); then
@@ -258,7 +263,7 @@ REMOTE_STATE
     "$active_type" "$active_module" "$pinned_host" "$DIGITAFRICA_DEPLOYMENT_GROUP"
   printf '%s\n' \
     'Participants receive this notebook the next time their server starts.' \
-    'Existing participant copies are not replaced or revoked.' \
+    'Existing participant copies are not replaced or revoked: they keep their old time limit.' \
     'ConfigMap contents are readable by cluster users with access to this namespace.' \
     'Publish only a notebook that contains no answers or expected results.'
   read -rp "Confirm this notebook has no answers, then publish to ${active_type}/${active_module}? [y/N]: " typed || typed=""
