@@ -206,6 +206,7 @@ Workshop reset, participant-account removal, and VM cleanup have different scope
 | Guide | Purpose |
 |---|---|
 | [Memo: prepare a workshop](docs/workshop-organiser-memo.md) | All steps in order, from installation to switching the machines off |
+| [Exam memo](docs/exam-memo.md) | Make, give and grade an exam, and issue badges |
 | [Infrastructure deployment](docs/infrastructure-deployment.md) | Configuration and deployment procedures |
 | [Workshop organiser](docs/workshop-organiser.md) | Cohort preparation, delivery, and reset |
 | [Operations and validation](docs/operations-and-validation.md) | Health checks, troubleshooting, and acceptance evidence |

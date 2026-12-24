@@ -98,6 +98,20 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
    models. Keep it in a safe place outside the admin machine, and never put it in
    Git.
 
+10. Optional: keep your exams and answer models in a **private** Git repository
+    too. Never put them in this public one. The author uses
+    `Tutorials-Workshops-assessments`; you need permission to open it. Other
+    teachers make their own private repository.
+
+    - How to make, give and grade an exam: see the [exam memo](exam-memo.md).
+    - After you make or change an exam: `./copy-files.sh save FOLDER`, then
+      commit and push.
+    - After a new clone of Tutorials-Workshops: `./copy-files.sh restore FOLDER`.
+
+    Run these in the folder of the private repository. `FOLDER` is your folder of
+    Tutorials-Workshops. The private repository never contains student work or
+    passwords, so you still need the backup of step 9.
+
 ## Before you start
 
 - **Start from a clean state:** the last reset ended with "RESET COMPLETE", or
@@ -315,7 +329,8 @@ JupyterHub server that is already running does not receive the new files.
 
 1. If the workshop has reference solutions, publish them with "Release ...
    reference solutions" in its menu.
-2. For an exam, use **4** Assessment in the main menu.
+2. For an exam, follow the [exam memo](exam-memo.md). Collect the submissions before
+   you reset.
 3. Ask participants to copy the work they want to keep.
 4. **5** Reset workshop cycle > **1** Reset active workshop. **This deletes all
    participants' files.** Wait for "RESET COMPLETE" before you prepare a
