@@ -219,6 +219,24 @@ ensure_realm() {
   fi
 }
 
+# After 10 wrong passwords an account is locked for one minute, and longer if
+# it goes on (at most 15 minutes). It always opens again by itself.
+limit_wrong_passwords() {
+  local realm="$1"
+  local path current
+
+  path="admin/realms/$(urlencode "$realm")"
+  info "Limiting wrong passwords in realm: ${realm}"
+  current="$(api "$MASTER_TOKEN" GET "$path")"
+  api "$MASTER_TOKEN" PUT "$path" "$(jq '. + {
+    bruteForceProtected: true,
+    permanentLockout: false,
+    failureFactor: 10,
+    waitIncrementSeconds: 60,
+    maxFailureWaitSeconds: 900
+  }' <<<"$current")" >/dev/null
+}
+
 ensure_client() {
   local token="$1"
   local client_id="$2"
@@ -414,6 +432,8 @@ main() {
   fi
 
   ensure_realm
+  limit_wrong_passwords "$REALM"
+  limit_wrong_passwords "$ADMIN_REALM"
 
   realm_manager_definition="$(
     jq -cn --arg id "$REALM_MANAGER_CLIENT_ID" '{

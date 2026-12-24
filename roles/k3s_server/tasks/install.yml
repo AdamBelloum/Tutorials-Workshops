@@ -25,12 +25,3 @@
   args:
     executable: /bin/bash
   when: k3s_server_service.rc != 0
-
-- name: Read k3s node token
-  ansible.builtin.slurp:
-    src: /var/lib/rancher/k3s/server/node-token
-  register: k3s_token
-
-- name: Set fact with decoded token
-  ansible.builtin.set_fact:
-    k3s_node_token_decoded: "{{ k3s_token.content | b64decode | trim }}"

@@ -97,9 +97,6 @@ data:
       {"name": "seed-notebooks", "mountPath": "/seed", "readOnly": True},
     ]
 
-    # Env vars for users
-    c.Spawner.environment = {"MLFLOW_TRACKING_URI": "https://mlflow.digitafrica.eu"}
-
     # Copy notebooks on EVERY spawn (overwrites same names)
     c.KubeSpawner.lifecycle_hooks = {
       "postStart": {
