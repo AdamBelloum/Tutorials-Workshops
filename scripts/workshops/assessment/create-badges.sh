@@ -79,7 +79,6 @@ read -r -p 'Badge workshop name (shown on the badge): ' workshop_name
 default_date="$(date -u +%Y-%m-%d)"
 read -r -p "Workshop date YYYY-MM-DD [$default_date]: " workshop_date
 workshop_date="${workshop_date:-$default_date}"
-read -r -p 'Only this assessment stem (empty = all): ' stem
 
 printf '\nThe badge list is built from every row of the summary.\n'
 read -r -p 'Have you verified every grade? [y/N]: ' answer
@@ -95,7 +94,6 @@ live_report="$out_dir/badge_issue_${ts}.csv"
 umask 077
 
 export_args=(--summary "$summary" --out "$badge_list" --confirm-reviewed)
-[[ -n "$stem" ]] && export_args+=(--stem "$stem")
 python3 "$exporter" "${export_args[@]}" || {
   printf 'ERROR: Export refused or failed. No badges were issued.\n' >&2
   exit 1
