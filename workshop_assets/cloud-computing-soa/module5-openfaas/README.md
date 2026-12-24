@@ -67,14 +67,7 @@ currently available.
 
 ## Existing material and planned deliverables
 
-Existing assets:
-
-- [Legacy participant guide](participants-guide-new.md): retained for learning-outcome
-  comparison, not an approved runnable path. It includes installation, build,
-  runtime, permissions, and monitoring assumptions that require correction.
-- [Existing lecture slides](docs/05-serverless-DA.pdf): retained source material;
-  conceptual corrections and alignment with greeting/weather exercises are pending.
-- `images/`: existing illustrations, with asset provenance still to be reviewed.
+The older participant guide, lecture slides and images are not in this repository.
 
 Implemented authoring assets:
 
@@ -586,12 +579,10 @@ queued invocation, and URL-shortener exercises are outside this sprint.
 
 ## Licensing and provenance — unresolved
 
-The repository [LICENSE](../../../LICENSE) contains Apache License 2.0, while the
-[root README](../../../README.md) states MIT for code and CC BY 4.0 for documentation.
-This discrepancy must be resolved with the repository maintainer before publication;
+This repository has no licence file yet, so the terms for these assets are not
+settled. That must be resolved with the repository maintainer before publication;
 this module does not infer or introduce a licence assignment for individual assets.
-Review slide/image provenance and retain applicable attribution and licence notices.
 
 Modification notice: this README has been revised for the beginner-first OpenFaaS
 workshop authoring sprint, replacing the previous incomplete navigation and
-prerequisites. The legacy guide, slides, and images are unchanged.
+prerequisites.

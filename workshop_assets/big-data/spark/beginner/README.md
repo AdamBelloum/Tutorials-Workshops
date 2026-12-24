@@ -210,7 +210,7 @@ The accompanying `docs/spark-DA.pdf` has completed a **text-only review** and is
 conceptual/historical background, not executable managed-workshop instructions or
 an authoritative dataset dictionary. Visual checks, slide revisions and example
 execution remain pending. The source-repository review is recorded at
-`docs/spark-teaching-material-review.md`, outside the participant bundle.
+`docs/archive/spark-teaching-material-review.md`, outside the participant bundle.
 
 
 ### Direct-submission logging

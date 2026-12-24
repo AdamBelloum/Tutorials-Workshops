@@ -68,7 +68,7 @@ Cloud SOA Module 3 additionally supports direct local asset checks and bundle ex
 
 The FL organiser controller requires a complete participant cohort before preparation and delegates to the FL helper. Its preparation menu includes Flower server startup. Participant clients and completed training rounds remain separate execution steps governed by the selected practical.
 
-Participant grouping and worker placement are inventory-derived. Two named Silo Deployments in legacy examples must not be treated as the universal topology of the current workshop workflow.
+Participant grouping and worker placement are inventory-derived.
 
 Distinguish three kinds of evidence:
 
