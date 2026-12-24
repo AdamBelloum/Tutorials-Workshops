@@ -334,6 +334,39 @@ Participants can log in as each other, because they share a password. Use this p
 
 An installation made with an older version needs the setup wizard again before its next deployment. To replace a password, delete its file, run the setup wizard, deploy, and restart the hub on the server: `sudo k3s kubectl -n digitafrica rollout restart deployment/hub`.
 
+### Create the JupyterHub administrator in Keycloak
+
+With the managed Keycloak, the deployment does not create a user for the
+JupyterHub administrator. Until you create one, nobody can log in to JupyterHub
+as administrator. Workshops and resets work without it.
+
+The JupyterHub administrator can see who is logged in, stop or start a
+participant's server, and open it to help. Use a strong password.
+
+This is not the Keycloak master administrator, whose password you type in the
+setup wizard and which the organiser scripts ask for. By default both are named
+`admin`, but they are separate accounts. Give them different passwords.
+
+Do this once per installation, after the deployment:
+
+1. Open `https://<public-host>/keycloak/admin/` and log in as the Keycloak
+   master administrator.
+2. Switch from the realm `master` to the workshop realm (`digitafrica` by
+   default).
+3. Open **Users** and choose **Create new user**:
+   - **Username:** the JupyterHub administrator name given in the setup wizard
+     (`admin` by default);
+   - **Email verified:** On;
+   - **Email**, **First name** and **Last name:** fill in all three;
+   - **Required user actions** and **Groups:** leave empty.
+4. Open the **Credentials** tab, choose **Set password**, and set **Temporary**
+   to **Off**.
+5. In a private browser window, open `https://<public-host>/jupyter/hub/home`
+   and log in. The top menu shows **Admin**.
+
+**Start My Server** creates a personal workspace for the administrator. A reset
+keeps this account and its workspace.
+
 ---
 
 ## Storage and notebook seeding
