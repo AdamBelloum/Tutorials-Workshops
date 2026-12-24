@@ -88,7 +88,8 @@ if (( select_rc != 0 )); then
 fi
 exam_path="$(<"$result_file")"
 
-exam_re='^([a-z0-9-]+)/([A-Za-z0-9][A-Za-z0-9._-]*)/assessment/([A-Za-z0-9][A-Za-z0-9._-]*)_exam\.ipynb$'
+# A workshop without modules has its exams in <workshop>/assessment/.
+exam_re='^([a-z0-9-]+)/(([A-Za-z0-9][A-Za-z0-9._-]*)/)?assessment/([A-Za-z0-9][A-Za-z0-9._-]*)_exam\.ipynb$'
 [[ "$exam_path" =~ ^/[A-Za-z0-9._/-]+$ ]] || {
   printf 'ERROR: Exam path has unsupported characters. Nothing was graded.\n' >&2
   exit 1
@@ -99,15 +100,15 @@ exam_re='^([a-z0-9-]+)/([A-Za-z0-9][A-Za-z0-9._-]*)/assessment/([A-Za-z0-9][A-Za
 }
 relative="${exam_path#"$assets_root"/}"
 [[ "$relative" =~ $exam_re ]] || {
-  printf 'ERROR: Unexpected exam location (want <workshop>/<module-dir>/assessment/<name>_exam.ipynb): %s\n' \
+  printf 'ERROR: Unexpected exam location (want <workshop>/[<module-dir>/]assessment/<name>_exam.ipynb): %s\n' \
     "$relative" >&2
   exit 1
 }
 workshop="${BASH_REMATCH[1]}"
-module_dir="${BASH_REMATCH[2]}"
-exam_name="${BASH_REMATCH[3]}"
+module_dir="${BASH_REMATCH[3]:-none}"
+exam_name="${BASH_REMATCH[4]}"
 
-assessment_dir="$assets_root/$workshop/$module_dir/assessment"
+assessment_dir="${exam_path%/*}"
 harvest="$assessment_dir/submissions/$exam_name"
 
 [[ -d "$harvest" && ! -L "$harvest" ]] || {

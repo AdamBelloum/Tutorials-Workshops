@@ -11,6 +11,8 @@
 #
 # Example: assessment-manager.sh generate cloud-computing-soa module1
 # Assessment folder: workshop_assets/<workshop>/<module>-*/assessment/
+# A workshop without modules (Federated Learning) has module "none" and the
+# folder workshop_assets/<workshop>/assessment/.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,6 +30,7 @@ warn() { printf '[WARN] %s\n' "$*" >&2; }
 err()  { printf '[ERROR] %s\n' "$*" >&2; }
 
 # Resolve workshop_assets/<workshop>/<module>[-*]/assessment (must be unique).
+# Module "none" is the assessment folder of the workshop itself.
 resolve_assessment_dir() {
   local workshop="$1" module="$2" ws_dir module_dir
   local -a matches=()
@@ -37,6 +40,11 @@ resolve_assessment_dir() {
 
   ws_dir="${ASSETS_ROOT}/${workshop}"
   [[ -d "${ws_dir}" ]] || { err "Workshop assets not found: ${ws_dir}"; return 1; }
+
+  if [[ "${module}" == none ]]; then
+    printf '%s\n' "${ws_dir}/assessment"
+    return 0
+  fi
 
   shopt -s nullglob
   matches=( "${ws_dir}/${module}-"*/ )
@@ -273,7 +281,7 @@ cmd_generate() {
     warn "The exam was created, but not all files were copied to the private repository."
 }
 
-# Discover workshop_assets/<workshop>/<module>/assessment directories and let the
+# Discover workshop_assets/<workshop>/[<module>/]assessment directories and let the
 # organiser select one. Sets TARGET_WORKSHOP, TARGET_MODULE_DIR and TARGET_MODULE.
 # Returns 0 when selected, 1 when cancelled or none found, 2 on error.
 # Lists directory names only; never reads file contents.
@@ -289,7 +297,7 @@ select_assessment_target() {
   [[ -d "${ASSETS_ROOT}" ]] || { err "Workshop assets not found: ${ASSETS_ROOT}"; return 2; }
 
   shopt -s nullglob
-  dirs=( "${ASSETS_ROOT}"/*/*/assessment )
+  dirs=( "${ASSETS_ROOT}"/*/assessment "${ASSETS_ROOT}"/*/*/assessment )
   shopt -u nullglob
 
   for d in ${dirs[@]+"${dirs[@]}"}; do
@@ -299,17 +307,23 @@ select_assessment_target() {
   done
 
   if (( ${#labels[@]} == 0 )); then
-    warn "No assessment directories found under ${ASSETS_ROOT}/<workshop>/<module>/assessment."
+    warn "No assessment directories found under ${ASSETS_ROOT}/<workshop>/[<module>/]assessment."
     return 1
   fi
+  mapfile -t labels < <(printf '%s\n' "${labels[@]}" | sort)
 
   log "Assessment directories (workshop/module):"
   SELECT_SHOW_FULL=1 select_item "Select workshop/module" "${labels[@]}" \
     || { log "Cancelled."; return 1; }
 
   TARGET_WORKSHOP="${SELECTED%%/*}"
-  TARGET_MODULE_DIR="${SELECTED#*/}"
-  TARGET_MODULE="${TARGET_MODULE_DIR%%-*}"
+  if [[ "${SELECTED}" == */* ]]; then
+    TARGET_MODULE_DIR="${SELECTED#*/}"
+    TARGET_MODULE="${TARGET_MODULE_DIR%%-*}"
+  else
+    TARGET_MODULE_DIR="none"
+    TARGET_MODULE="none"
+  fi
   return 0
 }
 
@@ -386,7 +400,7 @@ cmd_select_exam() {
 }
 
 usage() {
-  sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 main() {

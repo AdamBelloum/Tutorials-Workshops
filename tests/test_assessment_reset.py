@@ -21,10 +21,14 @@ class AssessmentResetTests(unittest.TestCase):
                        assessment / "submissions/left-behind.ipynb.state.json",
                        assessment / "submissions/quiz_a/a.ipynb",
                        assessment / "submissions/quiz_a/a.ipynb.state.json"]
-        self.empty = assessment / "submissions/quiz_a"
+        without_module = self.assets / "federated/assessment"
+        self.remove += [without_module / "submissions/fl/a.ipynb",
+                        without_module / "submissions/fl/a.ipynb.state.json"]
+        self.empty = [assessment / "submissions/quiz_a", without_module / "submissions/fl"]
         self.keep = [assessment / "submissions/other.state.json",
                      assessment / "submissions/notes.txt",
                      assessment / "submissions/quiz_b/notes.txt",
+                     without_module / "fl_exam.ipynb",
                      assessment / "exam.ipynb", assessment / "exam.ipynb.state.json",
                      assessment / "tmp/old.ipynb.state.json"]
         for path in self.remove + self.keep:
@@ -52,7 +56,7 @@ class AssessmentResetTests(unittest.TestCase):
         result = self.run_script("y")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.existing(self.remove), [])
-        self.assertFalse(self.empty.exists())
+        self.assertEqual(self.existing(self.empty), [])
         self.assertEqual(self.existing(self.keep), self.keep)
 
     def test_nothing_is_removed_without_confirmation(self):

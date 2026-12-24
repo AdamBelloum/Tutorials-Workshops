@@ -45,8 +45,11 @@ workshop_assets/<workshop>/<module>/assessment/
 - **Use the same `<name>` for all files of one exam**, and do not rename the exam
   notebook. A module can then have more than one exam. If the names differ, grading
   works only when the folder has one exam and one answer model.
-- The menu finds only folders with both a workshop and a module, such as
-  `introduction-to-ai/module2-foundations-of-ml/assessment/`.
+- **Federated Learning has no modules:** its folder is
+  `workshop_assets/federated-learning/assessment/`, and the menu shows it as
+  `federated-learning`.
+- The menu shows only workshops that have an `assessment` folder. If yours is missing,
+  make the folder first.
 
 ## Make the exam
 
@@ -189,8 +192,6 @@ explains how to find the ids. Each badge uses one credit of your BADGES.ninja ac
 
 ## Known limits
 
-- **Federated Learning:** its exam cannot be given or graded from the menu, because
-  this workshop has no modules.
 - **An older exam notebook** (no `template_name` in its first cell) cannot be started when the
   participant's `assessment` folder holds another exam too. Create it again.
 - The complete process has been tested with made-up submissions, not yet with a real

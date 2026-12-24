@@ -62,7 +62,7 @@ class TwoExamsTests(unittest.TestCase):
             build(self.folder, name)
             (self.folder / (name + "_answer_model")).write_text(MODEL)
 
-    def collect(self, name, answer):
+    def collect(self, name, answer, module="module3-x"):
         """Place one submission with the real finalizer; same person, same second."""
         stage = self.base / ("stage_" + name)
         (stage / "worker").mkdir(parents=True)
@@ -83,7 +83,7 @@ class TwoExamsTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-B", str(TOOLS / "finalize_collected.py"), "--staging", str(stage),
              "--dest", str(self.folder / "submissions" / name),
-             "--workshop", "cloud", "--module-dir", "module3-x"], capture_output=True, text=True)
+             "--workshop", "cloud", "--module-dir", module], capture_output=True, text=True)
 
     def grade(self, typed):
         reports = self.base / "reports"
@@ -133,6 +133,34 @@ class TwoExamsTests(unittest.TestCase):
         result, summaries = self.grade("1\n")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(summaries), 1)
+
+    def test_a_workshop_without_modules_can_be_graded(self):
+        target = self.root / "workshop_assets" / "federated-learning/assessment"
+        target.parent.mkdir()
+        self.folder.rename(target)
+        self.folder.parent.rmdir()
+        self.folder = target
+        result = self.collect("quiz_b", "A", module="none")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result, summaries = self.grade("1\n2\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1) federated-learning\n", result.stdout.replace("\r", ""))
+        self.assertRegex(summaries[0].read_text(), r"\bPASS\b")
+        self.assertNotIn("NO PASS", summaries[0].read_text())
+
+    def test_only_federated_learning_can_be_published_without_a_module(self):
+        controller = ROOT / "scripts/workshops/controllers/assessment.sh"
+        for kind, module, cleanup, allowed in (
+                ("federated-learning", "none", "complete", True),
+                ("federated-learning", "none", "in_progress", False),
+                ("introduction-to-ai", "module1", "complete", True),
+                ("introduction-to-ai", "none", "complete", False),
+                ("none", "none", "complete", False)):
+            with self.subTest(kind=kind, module=module, cleanup=cleanup):
+                result = subprocess.run(
+                    ["bash", "-c", 'source "$1"; assessment_controller_state_publishable "$2" "$3" "$4"',
+                     "_", str(controller), kind, module, cleanup])
+                self.assertEqual(result.returncode == 0, allowed)
 
     def test_the_shared_submissions_folder_is_refused(self):
         stage = self.base / "empty"

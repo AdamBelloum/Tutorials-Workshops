@@ -393,7 +393,7 @@ def main():
     submissions, exam = os.path.split(dest)
     if not (submissions.endswith("/assessment/submissions") and MODULE_RE.match(exam)
             and os.path.isdir(os.path.dirname(submissions))):
-        sys.exit("ERROR: --dest must be <module>/assessment/submissions/<exam> under an existing assessment directory")
+        sys.exit("ERROR: --dest must be <workshop or module>/assessment/submissions/<exam> under an existing assessment directory")
     if os.path.islink(args.staging) or not os.path.isdir(args.staging):
         sys.exit("ERROR: staging directory missing or a symlink")
 

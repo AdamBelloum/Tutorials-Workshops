@@ -81,7 +81,8 @@ assessment_controller_state_publishable() {
     *) return 1 ;;
   esac
   [[ "$module" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || return 1
-  [[ "$module" != "none" ]] || return 1
+  # Only Federated Learning has no modules.
+  [[ "$module" != "none" || "$type" == "federated-learning" ]] || return 1
   case "${cleanup:-legacy}" in
     legacy|complete) ;;
     *) return 1 ;;
@@ -233,8 +234,11 @@ REMOTE_STATE
   if [[ "$exam_path" =~ /workshop_assets/([^/]+)/([^/]+)/assessment/[^/]+$ ]]; then
     exam_type="${BASH_REMATCH[1]}"
     exam_module="${BASH_REMATCH[2]%%-*}"
+  elif [[ "$exam_path" =~ /workshop_assets/([^/]+)/assessment/[^/]+$ ]]; then
+    exam_type="${BASH_REMATCH[1]}"
+    exam_module="none"
   else
-    printf 'Exam is not under workshop_assets/<workshop>/<module>/assessment/. Nothing was published.\n' >&2
+    printf 'Exam is not under workshop_assets/<workshop>/[<module>/]assessment/. Nothing was published.\n' >&2
     return 1
   fi
   if [[ "$exam_type" != "$active_type" || "$exam_module" != "$active_module" ]]; then

@@ -10,6 +10,8 @@ Interactively select a workshop/module exam, then collect the latest harvested
 notebook of every participant (per group) from the worker VMs into:
   workshop_assets/<workshop>/<module-dir>/assessment/submissions/<exam>/
   <group>_<workshop>_<module-dir>_<person>_<YYYYMMDD>.ipynb   (date is UTC)
+For a workshop without modules, <module-dir> is left out of the folder and is
+"none" in the file name.
 <person> is the name slug from the participant's personal exam copy. Exams
 without personal copies (older exams) are collected per group, without <person>.
 When available, each notebook is accompanied by <name>.ipynb.state.json: the answers
@@ -119,7 +121,8 @@ if (( select_rc != 0 )); then
 fi
 exam_path="$(<"$result_file")"
 
-exam_re='^([a-z0-9-]+)/([A-Za-z0-9][A-Za-z0-9._-]*)/assessment/([A-Za-z0-9][A-Za-z0-9._-]*)_exam\.ipynb$'
+# A workshop without modules has its exams in <workshop>/assessment/.
+exam_re='^([a-z0-9-]+)/(([A-Za-z0-9][A-Za-z0-9._-]*)/)?assessment/([A-Za-z0-9][A-Za-z0-9._-]*)_exam\.ipynb$'
 [[ "$exam_path" =~ ^/[A-Za-z0-9._/-]+$ ]] || {
   printf 'ERROR: Exam path has unsupported characters. Nothing was collected.\n' >&2
   exit 1
@@ -130,13 +133,13 @@ exam_re='^([a-z0-9-]+)/([A-Za-z0-9][A-Za-z0-9._-]*)/assessment/([A-Za-z0-9][A-Za
 }
 relative="${exam_path#"$assets_root"/}"
 [[ "$relative" =~ $exam_re ]] || {
-  printf 'ERROR: Unexpected exam location (want <workshop>/<module-dir>/assessment/<name>_exam.ipynb): %s\n' \
+  printf 'ERROR: Unexpected exam location (want <workshop>/[<module-dir>/]assessment/<name>_exam.ipynb): %s\n' \
     "$relative" >&2
   exit 1
 }
 workshop="${BASH_REMATCH[1]}"
-module_dir="${BASH_REMATCH[2]}"
-exam_stem="${BASH_REMATCH[3]}_exam"
+module_dir="${BASH_REMATCH[3]:-none}"
+exam_stem="${BASH_REMATCH[4]}_exam"
 exam_file="${exam_stem}.ipynb"
 [[ -f "$exam_path" && ! -L "$exam_path" ]] || {
   printf 'ERROR: Selected exam is not a regular file: %s\n' "$exam_path" >&2
@@ -153,7 +156,7 @@ if (( ${#same_name[@]} != 1 )); then
 fi
 
 # One folder per exam: file names do not say which exam a submission belongs to.
-dest="$assets_root/$workshop/$module_dir/assessment/submissions/${exam_stem%_exam}"
+dest="${exam_path%/*}/submissions/${exam_stem%_exam}"
 printf '%s\n' \
   "Workshop:     $workshop" \
   "Module:       $module_dir" \
