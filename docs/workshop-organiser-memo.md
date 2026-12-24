@@ -1,6 +1,6 @@
 # Memo: prepare a workshop
 
-For workshop organisers: a list of steps, so that you forget nothing.
+For organisers of Tutorials-Workshops: a list of steps, so that you forget nothing.
 
 | When | What to do |
 |---|---|
@@ -32,8 +32,8 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
 1. Get the repository and install Ansible:
 
    ```bash
-   git clone https://github.com/AdamBelloum/edge-ai-blueprint.git
-   cd edge-ai-blueprint
+   git clone https://github.com/AdamBelloum/Tutorials-Workshops.git
+   cd Tutorials-Workshops
    python3 -m venv .venv
    source .venv/bin/activate
    python -m pip install ansible-core==2.18.19

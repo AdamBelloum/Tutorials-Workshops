@@ -1,14 +1,38 @@
-# Hands-on Computing Platform
+# Tutorials-Workshops
 
-Infrastructure deployment and workshop orchestration for repeatable, hands-on computing education.
+**[Tutorials](https://adambelloum.github.io/Tutorials/) is the content. Tutorials-Workshops runs it as a workshop on real machines.**
 
-This independently maintained project builds on the [original DIGITAfrica Edge-AI blueprint](https://gitlab.inria.fr/digitafrica/blueprints/edge-ai-blueprint). It extends the original infrastructure foundation with role-based administrator and workshop-organiser workflows for preparing participant environments and delivering tutorial materials through JupyterHub.
+It automates the work around hands-on computing workshops, so that a teacher can give them again and again: install the platform, create the accounts, publish the exercises, give an exam, and clean up afterwards. Participants need only a browser: they work in JupyterHub.
 
-The associated tutorial collection is available at **[Parallel & Distributed Computing Learning Hub](https://adambelloum.github.io/Tutorials/)**.
+- **Want to learn a topic yourself?** Go to [Tutorials](https://adambelloum.github.io/Tutorials/).
+- **Want to give a workshop?** Start with the [memo for organisers](docs/workshop-organiser-memo.md).
 
 The platform is for short teaching workshops, not for permanent services or sensitive data.
 
-Deploying infrastructure does not automatically prepare a participant cohort, publish every tutorial, or execute workshop activities.
+This project builds on the [original DIGITAfrica Edge-AI blueprint](https://gitlab.inria.fr/digitafrica/blueprints/edge-ai-blueprint); see [Origin and acknowledgements](#origin-and-acknowledgements).
+
+## Topics
+
+| Topic | Learn it in Tutorials | Give it as a workshop |
+|---|---|---|
+| **Introduction to AI** | | |
+| Module 1: symbolic AI | [Overview and slides](https://adambelloum.github.io/Tutorials/Introduction-to-ai/module_1/) | Beginner |
+| Module 2: machine learning | [Overview and slides](https://adambelloum.github.io/Tutorials/Introduction-to-ai/module_2/) | Beginner, Advanced |
+| Module 3: deep learning | [Overview and slides](https://adambelloum.github.io/Tutorials/Introduction-to-ai/module_3/) | Beginner, Advanced |
+| **Federated Learning** | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/federated-learning/) | Beginner, Advanced |
+| **Cloud Computing SOA** | | |
+| Module 1: REST API | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/cloud-computing-soa/01-rest-api/) | Beginner, Intermediate, Advanced |
+| Module 2: microservices and JWT | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/cloud-computing-soa/02-microservices/) | Beginner, Intermediate, Advanced |
+| Module 3: containerization and orchestration | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/cloud-computing-soa/03-containerization-orchestration/) | Beginner, Intermediate, Advanced |
+| Module 4: OpenStack | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/cloud-computing-soa/04-openstack/) | Not yet |
+| Module 5: OpenFaaS | [Overview](https://adambelloum.github.io/Tutorials/Distributed-Systems/cloud-computing-soa/05-openfaas/) | Not yet: exercises prepared, publishing blocked |
+| **Big Data** | | |
+| Spark and Livy | [Source files](https://github.com/AdamBelloum/Tutorials/tree/main/Big-Data/bigdata-ai/spark) | Beginner |
+| **HPC** | | |
+| OpenMP | [Basics](https://adambelloum.github.io/Tutorials/HPC/openmp-01-basics/), [Advanced](https://adambelloum.github.io/Tutorials/HPC/openmp-02-advanced/) | Beginner, together with MPI |
+| MPI | [Overview](https://adambelloum.github.io/Tutorials/HPC/mpi/) | Beginner, together with OpenMP |
+
+[Workshop assets](workshop_assets/README.md) has the details and the current status of every workshop.
 
 ## Scope and responsibilities
 
@@ -20,13 +44,7 @@ Deploying infrastructure does not automatically prepare a participant cohort, pu
 
 Workshop-specific components, datasets, execution procedures, and validation results belong in dedicated guides.
 
-### Relationship to the tutorial collection
-
-The [Tutorials learning hub](https://adambelloum.github.io/Tutorials/) provides educational content: notebooks, exercises, reference materials, and module-specific instructions.
-
-This platform provides the infrastructure and operational workflows used to deliver supported materials to participants. Availability in the tutorial collection does not, by itself, mean that a workshop is integrated or runtime-validated on this platform.
-
-Beginner and advanced modes (and, for Cloud Computing SOA Modules 1–3, an intermediate mode), guided notebooks, and organiser-controlled solution release are available only where implemented. [Workshop assets](workshop_assets/README.md) lists every workshop, module and track with its current status; the organiser menu and module documentation remain the reference for limitations.
+Deploying infrastructure does not automatically prepare a participant cohort, publish every tutorial, or execute workshop activities.
 
 ## Who uses this repository?
 
@@ -231,7 +249,7 @@ Educational materials have their own provenance and licensing. Their licence sta
 
 | Project | Purpose |
 |---|---|
-| [Tutorials learning hub](https://adambelloum.github.io/Tutorials/) | Associated educational materials and hands-on tutorials |
+| [Tutorials](https://adambelloum.github.io/Tutorials/) | The content: slides, explanations and exercises ([repository](https://github.com/AdamBelloum/Tutorials)) |
 | [Original DIGITAfrica Edge-AI blueprint](https://gitlab.inria.fr/digitafrica/blueprints/edge-ai-blueprint) | Original infrastructure foundation and tier terminology |
 | [DIGITAfrica k3s-cluster](https://gitlab.inria.fr/digitafrica/blueprints/services/k3s-cluster.git) | Standalone k3s infrastructure |
 | [DIGITAfrica nfs-server](https://gitlab.inria.fr/digitafrica/blueprints/services/nfs-server.git) | NFS server and provisioner for persistent storage |
