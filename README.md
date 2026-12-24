@@ -6,6 +6,8 @@ This independently maintained project builds on the [original DIGITAfrica Edge-A
 
 The associated tutorial collection is available at **[Parallel & Distributed Computing Learning Hub](https://adambelloum.github.io/Tutorials/)**.
 
+The platform is for short teaching workshops, not for permanent services or sensitive data.
+
 Deploying infrastructure does not automatically prepare a participant cohort, publish every tutorial, or execute workshop activities.
 
 ## Scope and responsibilities
@@ -31,7 +33,7 @@ Beginner and advanced modes (and, for Cloud Computing SOA Modules 1–3, an inte
 | Role | Responsibilities | Start here |
 |---|---|---|
 | Platform administrator | Configure and deploy infrastructure, check health, recover paused deployments, and maintain the platform | [Infrastructure deployment](docs/infrastructure-deployment.md) |
-| Workshop organiser | Prepare participant cohorts, publish materials, distribute credentials, and manage preparation and reset | [Workshop organiser guide](docs/workshop-organiser.md) |
+| Workshop organiser | Prepare participant cohorts, publish materials, distribute credentials, and manage preparation and reset | [Memo: prepare a workshop](docs/workshop-organiser-memo.md), with all steps in order; details in the [Workshop organiser guide](docs/workshop-organiser.md) |
 | Participant | Access JupyterHub and complete assigned activities | Instructions distributed by the organiser |
 | Operator or contributor | Inspect architecture, diagnose failures, and record validation evidence | [Operations and validation](docs/operations-and-validation.md) and [Architecture](docs/architecture.md) |
 
@@ -93,7 +95,7 @@ Assess GPUs, specialised runtimes, and additional storage in workshop-specific d
 
 ### Control machine and connectivity
 
-The control machine needs Bash, Git, Python 3.11–3.13, ansible-core 2.18 (tested with 2.18.19), and the required Ansible collections, plus SSH access and deployment privileges on target nodes.
+The control machine needs Bash, Git, Python 3.12 or 3.13, ansible-core 2.18 (tested with 2.18.19), and the required Ansible collections, plus SSH access and deployment privileges on target nodes.
 
 Before deployment, confirm:
 
@@ -185,6 +187,7 @@ Workshop reset, participant-account removal, and VM cleanup have different scope
 
 | Guide | Purpose |
 |---|---|
+| [Memo: prepare a workshop](docs/workshop-organiser-memo.md) | All steps in order, from installation to switching the machines off |
 | [Infrastructure deployment](docs/infrastructure-deployment.md) | Configuration and deployment procedures |
 | [Workshop organiser](docs/workshop-organiser.md) | Cohort preparation, delivery, and reset |
 | [Operations and validation](docs/operations-and-validation.md) | Health checks, troubleshooting, and acceptance evidence |

@@ -1,7 +1,89 @@
 # Memo: prepare a workshop
 
-For workshop organisers who are new to edge-ai-blueprint. Do Part A, then the
-list of your workshop in Part B, then Part C. Each list in Part B tells you when.
+For workshop organisers: a list of steps, so that you forget nothing.
+
+| When | What to do |
+|---|---|
+| Once, on new machines | [Install the platform](#once-install-the-platform) |
+| For every workshop | [Before you start](#before-you-start), then the list of your workshop in [Part B](#part-b-prepare-and-publish-your-workshop). It tells you when to do Parts A and C |
+| When the workshop has ended | [After the workshop](#after-the-workshop) |
+| When no workshop is planned | [Switch the machines off](#when-no-workshop-is-planned) |
+
+The platform is for short teaching workshops, not for permanent services or
+sensitive data.
+
+## Once: install the platform
+
+Skip this part if someone already installed the platform for you. The steps are
+for Tier 2 with the Managed-Keycloak profile, which this memo uses.
+
+**You need:**
+
+- one admin machine with Linux, Git, `jq`, `curl` and Python 3.12 or 3.13;
+- one server and at least two workers with Debian 13. Each needs about 4 CPUs,
+  8 GB of memory and 100 GB of disk. Every worker is one group;
+- an account on those machines that has `sudo` rights, is not `root`, and lets
+  you log in with an SSH key;
+- a host name for the server, with ports 80 and 443 open to the internet. They
+  are needed for the Let's Encrypt certificate.
+
+**Steps, on the admin machine:**
+
+1. Get the repository and install Ansible:
+
+   ```bash
+   git clone https://github.com/AdamBelloum/edge-ai-blueprint.git
+   cd edge-ai-blueprint
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install ansible-core==2.18.19
+   python -m pip install -r scripts/workshops/federated-learning/requirements.txt
+   python -m pip install -r scripts/workshops/assessment/requirements.txt
+   ansible-galaxy collection install -r requirements.yml
+   ```
+
+2. Open the administrator menu and choose **2** Configure and deploy
+   infrastructure:
+
+   ```bash
+   scripts/admin/admin-main.sh
+   ```
+
+3. Choose **2** Tier-2, then **2** Managed-Keycloak OIDC, and answer the
+   questions. Write down the Keycloak master administrator password: every
+   reset asks for it.
+4. If the deployment pauses because the certificate is not ready, wait some
+   minutes. Then choose **4** Resume paused Managed-Keycloak OIDC deployment.
+5. Choose **1** Run infrastructure health check. You must see "All requested
+   checks passed".
+6. Create the workshop settings file. Copy these lines as one block:
+
+   ```bash
+   record=scripts/workshops/workshop-release.env
+   hosts=inventories/workshop/tier2/hosts.ini
+   lock=workshop_assets/federated-learning/runtime/requirements.lock
+   server=$(sed -n '/^\[tier2_server\]/,/^\[/s/.*ansible_host=\([^ ]*\).*/\1/p' "$hosts")
+   sed -e "s#^WORKSHOP_INVENTORY=.*#WORKSHOP_INVENTORY=$hosts#" \
+       -e "s#^WORKSHOP_CONTROL_PLANE_GROUP=.*#WORKSHOP_CONTROL_PLANE_GROUP=tier2_server#" \
+       -e "s#^WORKSHOP_WORKER_GROUP=.*#WORKSHOP_WORKER_GROUP=tier2_agents#" \
+       -e "s#^EDGE_AI_BLUEPRINT_REF=.*#EDGE_AI_BLUEPRINT_REF=$(git rev-parse HEAD)#" \
+       -e "s#^FLOWER_SERVER_ADDRESS=.*#FLOWER_SERVER_ADDRESS=$server:8080#" \
+       -e "s#^RUNTIME_REQUIREMENTS_SHA256=.*#RUNTIME_REQUIREMENTS_SHA256=$(sha256sum "$lock" | cut -d' ' -f1)#" \
+       "$record.example" > "$record"
+   grep -E '^(WORKSHOP|EDGE|FLOWER|RUNTIME)' "$record"
+   ```
+
+   The last command shows the result. No value may be empty or contain
+   `REPLACE_WITH`.
+7. Create the JupyterHub administrator in Keycloak. This is optional, but useful
+   to help participants: see
+   [the steps](infrastructure-deployment.md#create-the-jupyterhub-administrator-in-keycloak).
+8. Only for Federated Learning: put the data file in `data/source/train.csv`. It
+   is not in the repository. It needs the columns `image` and `label`; see
+   [data/README.md](../data/README.md).
+9. Save a copy of these files in a safe place. They are not in Git, and some
+   contain passwords: `secrets/`, `inventories/workshop/`,
+   `scripts/workshops/workshop-release.env` and `data/source/`.
 
 ## Before you start
 
@@ -20,8 +102,13 @@ list of your workshop in Part B, then Part C. Each list in Part B tells you when
 - When asked for the Keycloak URL, press Enter for the default. Then type the
   Keycloak administrator password.
 - If you see an error, stop and solve it before the next step.
-- **Only if the repository was updated since the last reset:** choose **2**
-  Reconcile workshop applications in the main menu before you publish.
+- **Only if the repository was updated since the last reset:** record the new
+  version with the command below. Then choose **2** Reconcile workshop
+  applications in the main menu before you publish.
+
+  ```bash
+  sed -i "s/^EDGE_AI_BLUEPRINT_REF=.*/EDGE_AI_BLUEPRINT_REF=$(git rev-parse HEAD)/" scripts/workshops/workshop-release.env
+  ```
 
 ## Part A: participant accounts
 
@@ -220,5 +307,19 @@ JupyterHub server that is already running does not receive the new files.
 4. **5** Reset workshop cycle > **1** Reset active workshop. **This deletes all
    participants' files.** Wait for "RESET COMPLETE" before you prepare a
    different workshop.
+
+## When no workshop is planned
+
+The machines are open to the internet, so do not leave them running without a
+reason.
+
+1. Check that the last reset ended with "RESET COMPLETE".
+2. Switch off the workers, then the server.
+3. Before the next workshop, switch on the server, then the workers. Wait some
+   minutes and run the health check: `scripts/admin/admin-main.sh`, then **1**.
+
+To remove the platform completely, use **3** Clean VMs for a fresh deployment in
+the administrator menu. **This deletes everything the platform installed**, so
+use it only on machines that have no other purpose.
 
 More detail: [workshop-organiser.md](workshop-organiser.md).
