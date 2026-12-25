@@ -72,7 +72,7 @@ class TwoExamsTests(unittest.TestCase):
         notebook = (self.folder / (name + "_exam.ipynb")).read_bytes()
         state = json.dumps({"participant": "Ann Example", "username": "group_01",
                             "email": "ann@example.org", "submitted": True,
-                            "cell_answers": {"qa1": answer}}).encode()
+                            "cell_answers": {"qa1": answer} if answer else {}}).encode()
         item = {"group": "group_01", "person": PERSON, "timestamp": stamp, "name": file_name}
         for data, suffix, target in ((notebook, "", item),
                                      (state, ".state.json", item.setdefault("state", {}))):
@@ -116,6 +116,14 @@ class TwoExamsTests(unittest.TestCase):
         self.assertRegex(summaries[0].read_text(), r"\bPASS\b")
         self.assertIn("NO PASS", summaries[1].read_text())
         self.assertNotIn("NO PASS", summaries[0].read_text())
+        self.assertNotIn("REVIEW BY HAND", first.stdout + second.stdout)
+
+    def test_a_missing_answer_asks_for_a_review_by_hand(self):
+        self.collect("quiz_a", None)
+        result, summaries = self.grade("1\n1\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("REVIEW BY HAND: 1 participant(s)", result.stdout)
+        self.assertIn("qa1:NO_ANSWER", summaries[0].read_text())
 
     def test_reports_do_not_disturb_collecting_and_grading_again(self):
         self.collect("quiz_a", "A")

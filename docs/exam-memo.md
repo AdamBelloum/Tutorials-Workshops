@@ -166,9 +166,9 @@ Enter means no. You still commit and push them yourself: the commands are shown.
 8. **4** Grade exam. The reports are in `submissions/<name>/reports/<time>/`, a new
    folder each time you grade. Open the newest `summary.csv` and check every row:
    - `PASS`: at least half of the questions are correct. Points do not count for this.
-   - `PENDING REVIEW`: the script could not grade something, for example a question
-     without an answer. Read the participant's report and decide yourself. Then set
-     `status` to `COMPLETE` and `outcome` to `PASS` or `NO PASS` in `summary.csv`.
+   - `NO PASS`: fewer than half are correct.
+   - `PENDING REVIEW`: the script could not grade at least one question. You decide:
+     follow [Review by hand](#review-by-hand) before you create the badges.
 9. **5** Create badge. It needs the path of `summary.csv`, the workshop name and the
    date. It first does a dry run, then asks before it issues anything.
    - `PASS` gets the pass badge; `NO PASS` gets the participation badge.
@@ -181,6 +181,35 @@ Enter means no. You still commit and push them yourself: the commands are shown.
     never commit it. Then reset the workshop. The reset asks whether to remove the
     collected submissions, but keeps the reports: delete them yourself when you no
     longer need them.
+
+## Review by hand
+
+Only for rows with `PENDING REVIEW`. **Grade exam** shows how many there are. Do this
+after the last time you grade: grading again makes a new `summary.csv` without your
+decisions.
+
+1. **Find the question.** The column `manual_items` shows the question and the reason,
+   for example `qa5:NO_ANSWER`.
+2. **Look at the answer.** Open the participant's notebook in `submissions/<name>/`
+   (the column `notebook` gives its name) and compare it with your answer model.
+
+   | Reason | What it means | What you do |
+   |---|---|---|
+   | `NO_ANSWER` | No answer was recorded: the question was skipped, or its cell was not run | Normally wrong. If the notebook does show an answer, you decide whether it counts |
+   | `PARTIAL_CLOZE` | Only some of the blanks were filled in | Normally wrong: all blanks must be correct |
+   | `INVALID_VALUE` | The answer is not one of the options, for example a word instead of a letter | Correct if it is clear that the right option was meant |
+   | another reason, or `(whole submission)` | The files are damaged or do not belong together | Collect and grade again. If the reason stays, grade the notebook by hand |
+
+3. **Decide.** Add the answers that you accept to `correct_questions`. It is `PASS` if
+   that is at least half of **all** questions in the exam, else `NO PASS`.
+   Example: 6 correct, 3 wrong and 1 without an answer is 6 of 10: `PASS`.
+4. **Write it down.** In that row of `summary.csv`, change only these two values:
+   - `status`: from `INCOMPLETE` to `COMPLETE`
+   - `outcome`: from `PENDING REVIEW` to `PASS` or `NO PASS`
+
+   Type them exactly like this, in capitals, and save the file as CSV. The other
+   columns can stay as they are: the badges do not use them.
+5. Repeat this until no row has `PENDING REVIEW`. Then continue with **Create badge**.
 
 ## Needed once, for badges and emails
 

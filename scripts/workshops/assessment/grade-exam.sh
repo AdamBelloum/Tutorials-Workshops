@@ -168,6 +168,18 @@ if (( grade_rc != 0 )); then
 fi
 if [[ -f "$out_dir/summary.csv" ]]; then
   printf 'Grading complete.\nSummary for the badge step: %s\n' "$out_dir/summary.csv"
+  pending="$(python3 -c 'import csv, sys
+print(sum(row["outcome"] == "PENDING REVIEW" for row in csv.DictReader(open(sys.argv[1], encoding="utf-8", newline=""))))' \
+    "$out_dir/summary.csv")"
+  if (( pending > 0 )); then
+    printf '%s\n' '' \
+      "REVIEW BY HAND: $pending participant(s) with outcome PENDING REVIEW." \
+      'For each of these rows in summary.csv:' \
+      '  1. The column manual_items shows the question and the reason.' \
+      '  2. Look at the answer in the notebook. PASS = at least half of all questions correct.' \
+      '  3. Change status to COMPLETE, and outcome to PASS or NO PASS.' \
+      'Create badge refuses the list until this is done. See docs/exam-memo.md, "Review by hand".'
+  fi
 else
   printf 'ERROR: Grading reported success but %s/summary.csv is missing.\n' "$out_dir" >&2
   exit 1
