@@ -151,7 +151,8 @@ The menu provides:
 
 - **Inspect:** read-only health checks for the selected tier;
 - **Deploy:** configuration and deployment through the setup wizard;
-- **Recover:** resume a paused Managed-Keycloak OIDC deployment; and
+- **Recover:** resume a paused Managed-Keycloak OIDC deployment;
+- **Backup:** store passwords, settings and exams in your private repository, or restore them; and
 - **Cleanup:** destructive cleanup of dedicated disposable VMs, with a mandatory dry run and confirmation.
 
 Tier-specific inventories are located under:

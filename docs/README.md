@@ -11,6 +11,7 @@ The one place to start: every document in this repository is listed here.
 | **give a workshop** | [Memo: prepare a workshop](workshop-organiser-memo.md) |
 | give an exam and issue badges | [Exam memo](exam-memo.md) |
 | review an exam that could not be graded automatically | [Exam memo, "Review by hand"](exam-memo.md#review-by-hand) |
+| back up passwords and settings, or restart after a crash | [Memo, "After a crash"](workshop-organiser-memo.md#after-a-crash-restore-the-private-files) |
 | clean up after a workshop | [Memo, "After the workshop"](workshop-organiser-memo.md#after-the-workshop) |
 | find out why something does not work | [Operations and validation](operations-and-validation.md) |
 | see which workshops are ready | [Workshop assets](../workshop_assets/README.md) |

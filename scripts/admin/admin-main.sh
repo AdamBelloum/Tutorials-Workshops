@@ -6,7 +6,8 @@
 # - deploy-infrastructure.sh owns Ansible execution;
 # - keycloak-bootstrap.sh owns standalone Keycloak REST reconciliation;
 # - health-check.sh is read-only;
-# - clean-vms.sh removes disposable deployment state while preserving SSH access.
+# - clean-vms.sh removes disposable deployment state while preserving SSH access;
+# - private-files.sh backs up and restores the files that Git ignores.
 
 set -Eeuo pipefail
 
@@ -15,6 +16,7 @@ REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 SETUP_WIZARD="${SCRIPT_DIR}/setup-wizard.sh"
 HEALTH_CHECK="${SCRIPT_DIR}/health-check.sh"
 CLEAN_VMS="${SCRIPT_DIR}/clean-vms.sh"
+PRIVATE_FILES="${SCRIPT_DIR}/private-files.sh"
 
 # Presentation only; does not load deployment context.
 # shellcheck source=../lib/ui.sh
@@ -130,6 +132,11 @@ EOF
   info "VM cleanup completed for ${tier}. Run deployment configuration before redeploying."
 }
 
+private_files() {
+  require_executable "${PRIVATE_FILES}"
+  "${PRIVATE_FILES}" || warn 'Backup or restore did not finish; see the message above.'
+}
+
 main() {
   local choice
 
@@ -150,6 +157,9 @@ main() {
     digitafrica_ui_section "RECOVER"
     digitafrica_ui_option 4 "Resume paused Managed-Keycloak OIDC deployment"
     digitafrica_ui_note "Checks trusted TLS before continuing the saved deployment."
+    digitafrica_ui_section "BACKUP"
+    digitafrica_ui_option 5 "Back up or restore private files"
+    digitafrica_ui_note "Passwords, inventories, settings and exams; uses your private repository."
     digitafrica_ui_section "CLEANUP"
     digitafrica_ui_option 3 "Clean VMs for a fresh deployment - DESTRUCTIVE"
     digitafrica_ui_note "Dedicated disposable VMs only; mandatory dry run and confirmation."
@@ -163,8 +173,9 @@ main() {
       2) deploy_infrastructure ;;
       3) clean_vms_for_fresh_deployment ;;
       4) resume_managed_oidc_deployment ;;
+      5) private_files ;;
       0) info 'Exiting.'; exit 0 ;;
-      *) warn 'Choose 0, 1, 2, 3, or 4.' ;;
+      *) warn 'Choose a number from 0 to 5.' ;;
     esac
   done
 }

@@ -133,13 +133,14 @@ the time shown, `0` = no limit). Open the notebook and check that it shows no an
 
 **Create exam** ends with the question *"Copy these files to the private
 repository?"*. Type `y` to copy the question list, the exam and the answer model;
-Enter means no. You still commit and push them yourself: the commands are shown.
+Enter means no. The administrator menu, **5** Back up or restore private files, then sends
+them to GitHub; you can also commit and push them yourself with the commands shown.
 
 - You are asked only if the folder `Tutorials-Workshops-assessments` is next to your
   folder of Tutorials-Workshops. For another place or name, set
   `DIGITAFRICA_ASSESSMENTS_REPO` to its full path before you start the menu.
-- If you change the answer model later, create the exam again or use `copy-files.sh`:
-  see step 10 of [Once: install the platform](workshop-organiser-memo.md#once-install-the-platform).
+- If you change the answer model later, make a new backup with the same menu item: see
+  step 9 of [Once: install the platform](workshop-organiser-memo.md#once-install-the-platform).
 
 ## Give the exam
 

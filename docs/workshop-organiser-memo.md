@@ -9,6 +9,7 @@ All other documents: [Documentation](README.md).
 | For every workshop | [Before you start](#before-you-start), then the list of your workshop in [Part B](#part-b-prepare-and-publish-your-workshop). It tells you when to do Parts A and C |
 | When the workshop has ended | [After the workshop](#after-the-workshop) |
 | When no workshop is planned | [Switch the machines off](#when-no-workshop-is-planned) |
+| After a crash, or on a new admin machine | [Restore the private files](#after-a-crash-restore-the-private-files) |
 
 The platform is for short teaching workshops, not for permanent services or
 sensitive data.
@@ -86,34 +87,28 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
    scripts/workshops/federated-learning/create_fl_source.py
    ```
 
-9. Make a backup of the files that are not in Git, and repeat this after you
-   create an exam. A new clone of the repository does not contain them:
+9. Make a backup of the files that are not in Git. Repeat this after you change a
+   password or a setting, or create an exam:
 
    ```bash
-   (umask 077; tar czf ~/edge-ai-backup.tgz secrets inventories/workshop \
-     scripts/workshops/workshop-release.env \
-     $(find data workshop_assets -type d \( -name source -o -name assessment \)))
+   scripts/admin/admin-main.sh
    ```
 
-   The backup contains passwords, your settings, the exam questions and the answer
-   models. Keep it in a safe place outside the admin machine, and never put it in
-   Git.
+   Choose **5** Back up or restore private files, and answer `y` to the first question.
+   You need your own **private** Git repository, by default the folder
+   `Tutorials-Workshops-assessments` next to this one; the first time, the menu asks for
+   its address.
 
-10. Optional: keep your exams and answer models in a **private** Git repository
-    too. Never put them in this public one. The author uses
-    `Tutorials-Workshops-assessments`; you need permission to open it. Other
-    teachers make their own private repository.
+   - Passwords, inventories, settings and SSH keys are stored as one **encrypted** file
+     per machine. The first time you choose its password. **Store it in your password
+     manager:** after a crash you need it, and nobody can recover it.
+   - Exams and answer models are copied too, not encrypted, if the private repository
+     has the script `copy-files.sh`. Only people who may see the exams should have
+     access to it.
+   - Student work and grades are never stored.
 
-    - How to make, give and grade an exam: see the [exam memo](exam-memo.md).
-    - **Create exam** asks whether to copy the new exam there. For all exams at
-      once: `./copy-files.sh save FOLDER`. Then commit and push.
-    - After a new clone of Tutorials-Workshops: `./copy-files.sh restore FOLDER`.
-
-    Run these in the folder of the private repository. `FOLDER` is your folder of
-    Tutorials-Workshops. The private repository never contains student work, and
-    passwords only in encrypted form: `./private-files.sh save FOLDER` stores your
-    passwords, inventories and settings there as one encrypted file. If you do not use
-    it, you still need the backup of step 9.
+10. Never put exams, answer models or passwords in this public repository. How to make,
+    give and grade an exam: see the [exam memo](exam-memo.md).
 
 ## Before you start
 
@@ -354,3 +349,19 @@ the administrator menu. **This deletes everything the platform installed**, so
 use it only on machines that have no other purpose.
 
 More detail: [workshop-organiser.md](workshop-organiser.md).
+
+## After a crash: restore the private files
+
+When the admin machine is lost, the platform itself keeps running. On the new machine:
+
+1. Give it access to your GitHub account: make an SSH key with `ssh-keygen`, and add the
+   public key on github.com under **Settings > SSH and GPG keys**.
+2. Clone Tutorials-Workshops and install Ansible: see
+   [Getting started](../README.md#getting-started).
+3. Run `scripts/admin/admin-main.sh` and choose **5**. Answer `n` to back up and `y` to
+   restore. Give the address of your private repository, the machine that was lost and
+   the password of the backup.
+4. Choose **1** Run infrastructure health check.
+
+Restoring never overwrites a file that already exists: it says `KEPT YOURS`. That is
+normal for the SSH key that you made in step 1.
