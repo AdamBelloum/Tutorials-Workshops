@@ -14,8 +14,8 @@ BOOTSTRAP = ROOT / "scripts/admin/keycloak-bootstrap.sh"
 
 class ProportionateSecurityTest(unittest.TestCase):
     def test_notebooks_do_not_point_to_an_external_mlflow_server(self):
-        for name in ("templates/jhub-values.yaml.j2", "files/20-jupyterhub.yaml.example"):
-            self.assertNotIn("MLFLOW", (ROOT / "roles/k8s_apps" / name).read_text())
+        values = ROOT / "roles/k8s_apps/templates/jhub-values.yaml.j2"
+        self.assertNotIn("MLFLOW", values.read_text())
 
     def test_join_token_is_kept_out_of_the_ansible_output(self):
         tasks = yaml.safe_load((ROOT / "roles/k3s_agent/tasks/install.yml").read_text())

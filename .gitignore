@@ -9,14 +9,12 @@ __pycache__/
 /inventories/prod/group_vars/all.yml
 /inventories/prod/group_vars/all.yml.original.tested
 
-# Local legacy JupyterHub manifest; use 20-jupyterhub.yaml.example when needed.
-/roles/k8s_apps/files/20-jupyterhub.yaml
-
-# Local legacy JupyterHub manifest; use 20-jupyterhub.yaml.example when needed.
+# Old local JupyterHub manifest, can contain secrets; never commit.
 /roles/k8s_apps/files/20-jupyterhub.yaml
 
 # Local workshop runtime configuration
-scripts/workshops/workshop-release.env
+scripts/workshops/workshop-release.env*
+!scripts/workshops/workshop-release.env.example
 
 # Federated-learning workshop runtime artefacts.
 # Source CSVs and generated partitions are prepared locally for the active

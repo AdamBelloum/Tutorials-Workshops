@@ -1,11 +1,12 @@
-#!/usr/bin/env python3
 import os
 import stat
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/workshops/cloud-computing-soa"))
 import module3_endpoints as m
 
 GOOD_AUTH = "10.42.1.1:5001"
