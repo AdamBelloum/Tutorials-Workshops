@@ -3,7 +3,7 @@
 # only on explicit confirmation, remove them.
 # Scope: <workshop>/[<module>/]assessment/submissions/[<exam>/]*.ipynb and the recorded
 # answers beside them, *.ipynb.state.json (regular files).
-# Never touches exams, questions, solutions, ConfigMaps, volumes or workers.
+# Never touches grade reports (submissions/<exam>/reports/), exams, questions, solutions, ConfigMaps, volumes or workers.
 # Exit: 0 clean/removed, 1 error, 2 submissions remain (declined/no terminal).
 set -euo pipefail
 
@@ -29,7 +29,7 @@ echo "WARNING: collected assessment submissions remain after the reset:"
 for f in "${files[@]}"; do
   printf '  %s  (%s bytes)\n' "${f#"$assets"/}" "$(stat -c %s -- "$f")"
 done
-echo "Exams, questions and solutions are NOT touched."
+echo "Grade reports, exams, questions and solutions are NOT touched."
 echo
 
 [[ -t 0 ]] || { echo "Interactive terminal required to confirm. Nothing was removed."; exit 2; }

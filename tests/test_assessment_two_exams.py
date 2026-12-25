@@ -86,10 +86,8 @@ class TwoExamsTests(unittest.TestCase):
              "--workshop", "cloud", "--module-dir", module], capture_output=True, text=True)
 
     def grade(self, typed):
-        reports = self.base / "reports"
         controller, terminal = pty.openpty()
-        environment = dict(os.environ, DIGITAFRICA_ASSESSMENT_REPORTS_DIR=str(reports),
-                           PATH=str(Path(sys.executable).parent) + ":" + os.environ["PATH"])
+        environment = dict(os.environ, PATH=str(Path(sys.executable).parent) + ":" + os.environ["PATH"])
         try:
             os.write(controller, typed.encode())
             result = subprocess.run(["bash", str(self.grade_script)], stdin=terminal,
@@ -98,7 +96,8 @@ class TwoExamsTests(unittest.TestCase):
         finally:
             os.close(controller)
             os.close(terminal)
-        return result, sorted(reports.glob("*/summary.csv"))
+        return result, sorted(
+            (self.folder / "submissions").glob("*/reports/*/summary.csv"))
 
     def test_both_exams_of_one_person_are_graded_separately(self):
         for name, answer in (("quiz_a", "A"), ("quiz_b", "B")):
@@ -112,10 +111,23 @@ class TwoExamsTests(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stdout)
         self.assertIn("quiz_b_answer_model", second.stdout)
         self.assertEqual(len(summaries), 2)
-        self.assertIn("quiz_a", summaries[0].parent.name)
+        self.assertIn("submissions/quiz_a/reports/", str(summaries[0]))
+        self.assertEqual(summaries[0].parent.stat().st_mode & 0o077, 0)
         self.assertRegex(summaries[0].read_text(), r"\bPASS\b")
         self.assertIn("NO PASS", summaries[1].read_text())
         self.assertNotIn("NO PASS", summaries[0].read_text())
+
+    def test_reports_do_not_disturb_collecting_and_grading_again(self):
+        self.collect("quiz_a", "A")
+        _, before = self.grade("1\n1\n")
+        before[0].parent.rename(before[0].parent.with_name("20200101T000000Z"))
+        shutil.rmtree(self.base / "stage_quiz_a")
+        again = self.collect("quiz_a", "A")
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        result, summaries = self.grade("1\n1\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("Graded submission records: 1", result.stdout)
+        self.assertEqual(len(summaries), 2)
 
     def test_a_missing_answer_model_is_never_replaced_by_the_other_one(self):
         (self.folder / "quiz_b_answer_model").unlink()

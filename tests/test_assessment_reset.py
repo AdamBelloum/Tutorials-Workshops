@@ -28,6 +28,8 @@ class AssessmentResetTests(unittest.TestCase):
         self.keep = [assessment / "submissions/other.state.json",
                      assessment / "submissions/notes.txt",
                      assessment / "submissions/quiz_b/notes.txt",
+                     assessment / "submissions/quiz_b/reports/20261225T100000Z/summary.csv",
+                     without_module / "submissions/lab/reports/20261225T100000Z/report-1.md",
                      without_module / "fl_exam.ipynb",
                      assessment / "exam.ipynb", assessment / "exam.ipynb.state.json",
                      assessment / "tmp/old.ipynb.state.json"]

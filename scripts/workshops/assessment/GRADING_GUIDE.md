@@ -145,7 +145,7 @@ python3 scripts/workshops/assessment/grade_exam.py \
   --out /private/path/new_reports
 ```
 
-`--out` must be a new directory outside the harvest folder. Optionally add `--user NAME` to grade only the exact matching sidecar username/participant identifier.
+`--out` must be a new directory. The menu uses `submissions/<exam>/reports/<time>/`. Optionally add `--user NAME` to grade only the exact matching sidecar username/participant identifier.
 
 The notebook shows which questions were selected. The sidecar contains recorded answers. The grader uses only selected questions. It does not edit the input files.
 

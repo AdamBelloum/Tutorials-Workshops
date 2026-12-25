@@ -467,7 +467,7 @@ assessment_controller_send_thanks() {
 }
 
 # Grade the collected submissions against the answer model. Interactive; writes
-# private reports outside the repository (see grade-exam.sh).
+# private reports next to the submissions (see grade-exam.sh).
 assessment_controller_grade_exam() {
   local script="${ASSESSMENT_CONTROLLER_DIR}/../assessment/grade-exam.sh"
   local rc=0

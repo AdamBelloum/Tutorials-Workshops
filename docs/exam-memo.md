@@ -39,6 +39,7 @@ workshop_assets/<workshop>/<module>/assessment/
     <name>_answer_model      answer model, you write it: same name, no .md at the end
     <name>_exam.ipynb        made by "Create exam"
     submissions/<name>/      made by "Collect submissions"
+        reports/<time>/      made by "Grade exam": summary.csv and one report per person
 ```
 
 - Use only letters, digits, `.`, `_` and `-` in file names.
@@ -162,8 +163,8 @@ Enter means no. You still commit and push them yourself: the commands are shown.
 
 7. **3** Collect submissions, after everybody has submitted. You can repeat it.
    **Always do this before a reset:** the reset deletes the participants' files.
-8. **4** Grade exam. The reports are in `~/assessment-reports/<workshop>_<module>_<name>_<time>/`.
-   Open `summary.csv` and check every row:
+8. **4** Grade exam. The reports are in `submissions/<name>/reports/<time>/`, a new
+   folder each time you grade. Open the newest `summary.csv` and check every row:
    - `PASS`: at least half of the questions are correct. Points do not count for this.
    - `PENDING REVIEW`: the script could not grade something, for example a question
      without an answer. Read the participant's report and decide yourself. Then set
@@ -176,9 +177,10 @@ Enter means no. You still commit and push them yourself: the commands are shown.
    - You can let it email the badges.
 10. **6** Send thanks (optional). It needs `badge_issue_<time>.csv` from step 9. Use mode
     **1** Preview and **3** test message before **4** Send.
-11. Keep `~/assessment-reports` in a safe place, and never in Git: it contains names,
-    email addresses and grades. Then reset the workshop. The reset asks whether to
-    remove the collected submissions.
+11. The `reports` folder contains names, email addresses and grades. Git ignores it;
+    never commit it. Then reset the workshop. The reset asks whether to remove the
+    collected submissions, but keeps the reports: delete them yourself when you no
+    longer need them.
 
 ## Needed once, for badges and emails
 

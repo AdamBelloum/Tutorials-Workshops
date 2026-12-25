@@ -14,11 +14,12 @@ against the answer model with the same name as the exam:
 Another name is accepted only if the folder has one exam and one answer model.
 
 Private reports (summary.csv and per-participant reports) are written to a NEW
-directory outside the repository and outside the submissions folder:
-  ${DIGITAFRICA_ASSESSMENT_REPORTS_DIR:-$HOME/assessment-reports}/<workshop>_<module-dir>_<exam>_<UTC>/
-The reports contain participant names and e-mail addresses. Never commit them.
+folder next to the submissions:
+  .../assessment/submissions/<exam>/reports/<UTC>/
+The reports contain participant names and e-mail addresses. Git ignores this
+folder; never commit them.
 
-Inputs are only read. Run "Collect submissions" first.
+Submissions are only read. Run "Collect submissions" first.
 Exit status: 0 clean, 1 failed, 2 usage or missing prerequisite.
 USAGE
 }
@@ -138,20 +139,15 @@ if [[ ! -f "$model" ]]; then
   model="${models[0]}"
 fi
 
-reports_root="${DIGITAFRICA_ASSESSMENT_REPORTS_DIR:-$HOME/assessment-reports}"
-[[ "$reports_root" == /* ]] || {
-  printf 'ERROR: DIGITAFRICA_ASSESSMENT_REPORTS_DIR must be an absolute path.\n' >&2
-  exit 2
+# Next to the submissions they belong to; Git ignores the whole assessment folder.
+reports_root="$harvest/reports"
+[[ ! -L "$reports_root" ]] || {
+  printf 'ERROR: The reports folder is a symlink: %s. Nothing was graded.\n' "$reports_root" >&2
+  exit 1
 }
-case "$reports_root/" in
-  "$repository_root"/*|"$harvest"/*)
-    printf 'ERROR: The reports directory must be outside the repository and the submissions folder.\n' >&2
-    exit 2
-    ;;
-esac
-# Private because of the umask above, including any parent folders made here.
+# Private because of the umask above.
 mkdir -p -- "$reports_root"
-out_dir="$reports_root/${workshop}_${module_dir}_${exam_name}_$(date -u +%Y%m%dT%H%M%SZ)"
+out_dir="$reports_root/$(date -u +%Y%m%dT%H%M%SZ)"
 
 printf '%s\n' \
   "Workshop:     $workshop" \
@@ -160,7 +156,7 @@ printf '%s\n' \
   "Answer model: ${model#"$repository_root"/}" \
   "Submissions:  ${harvest#"$repository_root"/} (${#submissions[@]} notebook(s))" \
   "Reports:      $out_dir" \
-  'Inputs are only read. Reports contain participant e-mail addresses: keep them private.'
+  'Submissions are only read. Reports contain participant e-mail addresses: keep them private.'
 
 grade_rc=0
 PYTHONDONTWRITEBYTECODE=1 python3 "$grader" \

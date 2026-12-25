@@ -845,16 +845,9 @@ def render_report(report):
     return "\n".join(lines)
 
 
-def prepare_output(path, harvest):
+def prepare_output(path):
+    # May be a subfolder of the submissions: discover_submissions ignores subfolders.
     path = Path(path).expanduser()
-    harvest_real = Path(harvest).resolve()
-    output_real = path.resolve()
-    try:
-        if os.path.commonpath([str(harvest_real), str(output_real)]) == str(harvest_real):
-            raise GradeError("Report output must be outside the submission directory.")
-    except ValueError:
-        pass
-
     if path.is_symlink():
         raise GradeError("Report output path must not be a symlink.")
     if path.exists():
@@ -915,7 +908,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="private answer-model file")
     parser.add_argument("--harvest", required=True, help="collected submissions directory")
-    parser.add_argument("--out", required=True, help="new, private report directory outside --harvest")
+    parser.add_argument("--out", required=True, help="new, private report directory (may be a subfolder of --harvest)")
     parser.add_argument("--user", help="grade only the exact self-entered participant identifier")
     args = parser.parse_args()
 
@@ -933,7 +926,7 @@ def main():
             grade_candidate(candidate, model, model_warnings)
             for candidate in candidates
         ]
-        output_dir = prepare_output(args.out, args.harvest)
+        output_dir = prepare_output(args.out)
         write_reports(reports, output_dir)
     except (GradeError, OSError, ValueError, yaml.YAMLError) as exc:
         parser.error(str(exc))
