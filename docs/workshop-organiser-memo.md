@@ -1,6 +1,7 @@
 # Memo: prepare a workshop
 
 For organisers of Tutorials-Workshops: a list of steps, so that you forget nothing.
+All other documents: [Documentation](README.md).
 
 | When | What to do |
 |---|---|
@@ -109,8 +110,10 @@ for Tier 2 with the Managed-Keycloak profile, which this memo uses.
     - After a new clone of Tutorials-Workshops: `./copy-files.sh restore FOLDER`.
 
     Run these in the folder of the private repository. `FOLDER` is your folder of
-    Tutorials-Workshops. The private repository never contains student work or
-    passwords, so you still need the backup of step 9.
+    Tutorials-Workshops. The private repository never contains student work, and
+    passwords only in encrypted form: `./private-files.sh save FOLDER` stores your
+    passwords, inventories and settings there as one encrypted file. If you do not use
+    it, you still need the backup of step 9.
 
 ## Before you start
 

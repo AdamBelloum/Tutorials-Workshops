@@ -2,7 +2,7 @@
 
 For organisers: how to make, give and grade an exam, step by step. The scripts are
 in this repository; your exams belong in a **private** one. Never commit questions
-or answers here.
+or answers here. All other documents: [Documentation](README.md).
 
 ## The process at a glance
 
@@ -15,7 +15,7 @@ or answers here.
 | 5 | Save in the private repository | asked at the end of **1** Create exam | copy of the three files |
 | 6 | Give the exam | **2** Publish exam | participants get the notebook |
 | 7 | Get the answers | **3** Collect submissions | `submissions/<name>/` |
-| 8 | Grade, then check every grade | **4** Grade exam | `summary.csv` and reports |
+| 8 | Grade, then review by hand what the script could not grade | **4** Grade exam | `summary.csv` and reports |
 | 9 | Issue badges | **5** Create badge | `badge_issue_<time>.csv` |
 | 10 | Send thank-you emails | **6** Send thanks | |
 | 11 | Reset the workshop | – (main menu) | |
@@ -156,7 +156,10 @@ Enter means no. You still commit and push them yourself: the commands are shown.
    - Type your **full name** (at least 5 characters). You get your own copy: open it
      with the link and run its first cell. **The time starts now.**
    - Type your **email address** correctly: the badge is sent there.
-   - **Answer every question.** Run the cell after each answer.
+   - **Answer every question.** Run the cell after each answer, and check that it says
+     *"Answer ... recorded"*.
+   - **Fill in the answer before you run the cell.** The number of runs per question is
+     limited (`max_runs`), and a run with an empty or wrong option counts too.
    - Run the last cell, **Submit**. After that, you cannot change anything.
 
 ## Grade and reward
@@ -169,12 +172,22 @@ Enter means no. You still commit and push them yourself: the commands are shown.
    - `NO PASS`: fewer than half are correct.
    - `PENDING REVIEW`: the script could not grade at least one question. You decide:
      follow [Review by hand](#review-by-hand) before you create the badges.
-9. **5** Create badge. It needs the path of `summary.csv`, the workshop name and the
-   date. It first does a dry run, then asks before it issues anything.
+9. **5** Create badge. It asks for:
+   - the **path of `summary.csv`**: copy the line *"Summary for the badge step"* that
+     **Grade exam** printed. It must be the full path, from `/home/` to
+     `/summary.csv`; `~` and `*` do not work here;
+   - the **workshop name** (required) and the **date** (Enter = today).
+
+   It first does a dry run. That also prints `ISSUED` and web links, but `"mode": "mock"`
+   means that nothing was sent. Then it asks *"Issue these badges now?"*: only `y`
+   issues them.
    - `PASS` gets the pass badge; `NO PASS` gets the participation badge.
    - It refuses the whole list as long as one row is `PENDING REVIEW`, has no name or
      email address, or has the same email address as another row.
    - You can let it email the badges.
+   - *"Network error: Name or service not known"* means that the badge service cannot be
+     reached: nothing was issued. Try again later with the same `summary.csv`; see
+     [Known limits](#known-limits).
 10. **6** Send thanks (optional). It needs `badge_issue_<time>.csv` from step 9. Use mode
     **1** Preview and **3** test message before **4** Send.
 11. The `reports` folder contains names, email addresses and grades. Git ignores it;
@@ -186,7 +199,8 @@ Enter means no. You still commit and push them yourself: the commands are shown.
 
 Only for rows with `PENDING REVIEW`. **Grade exam** shows how many there are. Do this
 after the last time you grade: grading again makes a new `summary.csv` without your
-decisions.
+decisions. **`summary.csv` in the newest `reports/<time>/` folder is the only file that
+you change.** The reports, notebooks and `.state.json` files are only for reading.
 
 1. **Find the question.** The column `manual_items` shows the question and the reason,
    for example `qa5:NO_ANSWER`.
@@ -219,11 +233,18 @@ decisions.
 | `secrets/mail.ini` | `ninja-badge-client/mail.ini.example` | mail server, sender and signature |
 
 Run `chmod 600` on both files. The [badge guide](../ninja-badge-client/README.md)
-explains how to find the ids. Each badge uses one credit of your BADGES.ninja account.
+explains how to find the ids. Use a different id for `pass_template_id` and
+`participation_template_id`, else `PASS` and `NO PASS` get the same badge. Each badge
+counts towards the limit of your BADGES.ninja account, also with the free version.
 
 ## Known limits
 
 - **An older exam notebook** (no `template_name` in its first cell) cannot be started when the
   participant's `assessment` folder holds another exam too. Create it again.
-- The complete process has been tested with made-up submissions, not yet with a real
-  exam. Do a full trial with one group before the exam day.
+- **BADGES.ninja was not reachable on 25 December 2026:** its internet address was
+  switched off, for every user. Check that <https://badges.ninja> opens before you
+  promise badges. Without it, everything up to the reviewed `summary.csv` still works.
+- **What has been tested:** on 24 and 25 December 2026 one tester took an exam as two
+  people in one group: create, publish, submit, collect, grade, review by hand and the
+  dry run of the badges. Not tested with a real class, with two exams in one module on
+  the real machines, or with Send thanks. Do a full trial before the exam day.
