@@ -6,6 +6,7 @@ It automates the work around hands-on computing workshops, so that a teacher can
 
 - **Want to learn a topic yourself?** Go to [Tutorials](https://adambelloum.github.io/Tutorials/).
 - **Want to give a workshop?** Start with the [memo for organisers](docs/workshop-organiser-memo.md).
+- **Looking for a document?** [Documentation](docs/README.md) lists them all.
 
 The platform is for short teaching workshops, not for permanent services or sensitive data.
 
@@ -203,17 +204,7 @@ Workshop reset, participant-account removal, and VM cleanup have different scope
 
 ## Documentation and repository map
 
-| Guide | Purpose |
-|---|---|
-| [Memo: prepare a workshop](docs/workshop-organiser-memo.md) | All steps in order, from installation to switching the machines off |
-| [Exam memo](docs/exam-memo.md) | Make, give and grade an exam, and issue badges |
-| [Infrastructure deployment](docs/infrastructure-deployment.md) | Configuration and deployment procedures |
-| [Workshop organiser](docs/workshop-organiser.md) | Cohort preparation, delivery, and reset |
-| [Operations and validation](docs/operations-and-validation.md) | Health checks, troubleshooting, and acceptance evidence |
-| [Architecture](docs/architecture.md) | Component boundaries and interactions |
-| [Workshop assets](workshop_assets/README.md) | Where each workshop's material lives and how it reaches participants |
-
-Module-specific requirements and validation documents are maintained under `docs/`. Historical material under `docs/archive/` is not the default operational procedure.
+**[Documentation](docs/README.md) is the entry point to all documents**, ordered by what you want to do.
 
 ```text
 scripts/admin/         Administrator entry point and deployment helpers
